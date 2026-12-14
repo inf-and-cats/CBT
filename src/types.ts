@@ -6,7 +6,14 @@ export type EmotionId =
   | 'sadness'
   | 'shame'
   | 'guilt'
-  | 'calm';
+  | 'calm'
+  | 'joy'
+  | 'nostalgia'
+  | 'relief'
+  | 'inspiration'
+  | 'irritation'
+  | 'fatigue'
+  | 'surprise';
 
 export type DistortionId =
   | 'allOrNothing'

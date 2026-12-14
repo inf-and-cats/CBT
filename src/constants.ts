@@ -17,6 +17,13 @@ export const EMOTIONS: EmotionDef[] = [
   { id: 'shame', label: 'Стыд', emoji: '😳', color: '#7d55c7' },
   { id: 'guilt', label: 'Вина', emoji: '😔', color: '#9b59b6' },
   { id: 'calm', label: 'Спокойствие', emoji: '😌', color: '#2e8b57' },
+  { id: 'joy', label: 'Радость', emoji: '😄', color: '#e0a106' },
+  { id: 'nostalgia', label: 'Ностальгия', emoji: '🌅', color: '#b8864f' },
+  { id: 'relief', label: 'Облегчение', emoji: '😮‍💨', color: '#20a39e' },
+  { id: 'inspiration', label: 'Воодушевление', emoji: '✨', color: '#f07f3c' },
+  { id: 'irritation', label: 'Раздражение', emoji: '😤', color: '#b23a48' },
+  { id: 'fatigue', label: 'Усталость', emoji: '🥱', color: '#7f8c8d' },
+  { id: 'surprise', label: 'Удивление', emoji: '😲', color: '#16a5c5' },
 ];
 
 export function emotionDef(id: EmotionId): EmotionDef {
