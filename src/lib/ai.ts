@@ -2,7 +2,7 @@ import { DISTORTIONS } from '../constants';
 import type { DistortionId } from '../types';
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions';
-const MODEL = 'deepseek-flash';
+const MODEL = 'deepseek-chat';
 
 export type AiStep = 'distortion' | 'rational';
 

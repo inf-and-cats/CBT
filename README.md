@@ -35,6 +35,10 @@ npm run preview  # предпросмотр сборки
 
 > В PowerShell, если `npm` блокируется политикой запуска скриптов, используйте `npm.cmd`.
 
+> ⚠️ **Не открывайте `dist/index.html` двойным кликом** (протокол `file://`): браузер заблокирует
+> ES-модуль и CSS по CORS (`origin 'null'`) — страница будет пустой и белой. Для локальной
+> проверки сборки используйте `npm run preview` (или `npm run dev`), а в проде — HTTPS-адрес сайта.
+
 ## Деплой на GitHub Pages
 
 Workflow `.github/workflows/deploy.yml` собирает и публикует `dist/` при пуше в `main`.
@@ -55,7 +59,7 @@ Workflow `.github/workflows/deploy.yml` собирает и публикует `
 - По умолчанию **выключен**. Включается в Настройках (⚙︎) → «Включить AI-подсказки».
 - Нужен собственный API-ключ DeepSeek (BYOK). Ключ хранится только на устройстве пользователя.
 - Запрос идёт напрямую из браузера на `https://api.deepseek.com/chat/completions`
-  (модель `deepseek-flash`).
+  (модель `deepseek-chat`).
 
 > **CORS проверен**: preflight-запрос `OPTIONS /chat/completions` возвращает
 > `access-control-allow-origin` (эхо Origin), `allow-methods: POST` и

@@ -46,19 +46,19 @@ class TelegramCloudDriver implements StorageDriver {
 /** Фолбэк для локального запуска/демо вне Telegram. */
 class LocalStorageDriver implements StorageDriver {
   async get(key: string): Promise<string | null> {
-    return localStorage.getItem(PREFIX + key);
+    return localStorage.getItem(key);
   }
   async set(key: string, value: string): Promise<void> {
-    localStorage.setItem(PREFIX + key, value);
+    localStorage.setItem(key, value);
   }
   async remove(key: string): Promise<void> {
-    localStorage.removeItem(PREFIX + key);
+    localStorage.removeItem(key);
   }
   async keys(): Promise<string[]> {
     const out: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIX)) out.push(k.slice(PREFIX.length));
+      if (k && k.startsWith(PREFIX)) out.push(k);
     }
     return out;
   }
