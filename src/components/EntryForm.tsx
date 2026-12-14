@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BODY_SENSATIONS, emotionLabels } from '../constants';
+import { BODY_SENSATIONS, emotionLabels, intensityScaleFor } from '../constants';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, EmotionId, Entry, Settings } from '../types';
 import AiHintButton from './AiHintButton';
@@ -39,6 +39,7 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
   const [saving, setSaving] = useState(false);
 
   const emotionLabel = emotions.length ? emotionLabels(emotions) : 'не указаны';
+  const intensityScale = intensityScaleFor(emotions);
   const canSave = thought.trim().length > 0 && emotions.length > 0 && !saving;
 
   const toggleBody = (item: string) => {
@@ -106,7 +107,7 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
           id="thought"
           className="textarea"
           rows={3}
-          placeholder="Например: «Я опоздаю, и меня уволят»"
+          placeholder="Например: «Я опоздаю, и меня уволят» или «Какое классное утро»"
           value={thought}
           onChange={(e) => setThought(e.target.value)}
         />
@@ -128,7 +129,13 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
       </div>
 
       <div className="field">
-        <IntensityScale value={intensity} onChange={setIntensity} />
+        <IntensityScale
+          value={intensity}
+          onChange={setIntensity}
+          leftLabel={intensityScale.left}
+          rightLabel={intensityScale.right}
+          distress={intensityScale.distress}
+        />
       </div>
 
       <button
@@ -140,15 +147,15 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
         <span className="chev" aria-hidden="true">
           {showSituation ? '▾' : '▸'}
         </span>{' '}
-        Ситуация / триггер <span className="muted">(необязательно)</span>
+        Ситуация / контекст <span className="muted">(необязательно)</span>
       </button>
       {showSituation && (
         <div className="field">
           <textarea
             className="textarea"
             rows={2}
-            aria-label="Ситуация или триггер"
-            placeholder="Где я был, что происходило, кто рядом?"
+            aria-label="Ситуация или контекст"
+            placeholder="Что произошло? Где я был, кто рядом?"
             value={situation}
             onChange={(e) => setSituation(e.target.value)}
           />
@@ -174,24 +181,28 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
         </span>{' '}
         Телесные ощущения <span className="muted">(необязательно)</span>
       </button>
-      {showBody && (
-        <div className="body-grid">
-          {BODY_SENSATIONS.map((item) => {
-            const active = body.includes(item);
-            return (
-              <button
-                key={item}
-                type="button"
-                className={'body-item' + (active ? ' is-active' : '')}
-                aria-pressed={active}
-                onClick={() => toggleBody(item)}
-              >
-                {item}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {showBody &&
+        BODY_SENSATIONS.map((group) => (
+          <div key={group.title} className="body-group">
+            <div className="body-group-title">{group.title}</div>
+            <div className="body-grid">
+              {group.items.map((item) => {
+                const active = body.includes(item);
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    className={'body-item' + (active ? ' is-active' : '')}
+                    aria-pressed={active}
+                    onClick={() => toggleBody(item)}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       <button
         type="button"
         className="deep-toggle"
@@ -277,6 +288,9 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
                 value={reRatedIntensity}
                 onChange={setReRatedIntensity}
                 label="Интенсивность после"
+                leftLabel={intensityScale.left}
+                rightLabel={intensityScale.right}
+                distress={intensityScale.distress}
               />
               <IntensityScale
                 value={beliefAfter}

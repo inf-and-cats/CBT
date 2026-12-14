@@ -9,6 +9,8 @@ interface Props {
   unit?: string;
   leftLabel?: string;
   rightLabel?: string;
+  /** false — не использовать красно-зелёную шкалу дистресса (для позитивных/нейтральных эмоций) */
+  distress?: boolean;
 }
 
 /** Зелёный (0) → красный (10). Функциональный сигнал, не часть бренд-палитры. */
@@ -28,9 +30,10 @@ export default function IntensityScale({
   unit = '',
   leftLabel,
   rightLabel,
+  distress = true,
 }: Props) {
   const isSuds = min === 0 && max === 10;
-  const color = isSuds ? colorFor(value) : 'var(--accent)';
+  const color = isSuds && distress ? colorFor(value) : 'var(--accent)';
   return (
     <div className="intensity">
       <div className="intensity-head">

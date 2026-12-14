@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { emotionDef } from '../constants';
+import { emotionDef, intensityScaleFor } from '../constants';
 import { formatDateTime } from '../lib/format';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, Entry } from '../types';
@@ -22,6 +22,7 @@ interface Props {
  */
 export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }: Props) {
   const emotionIds = entry.emotions?.length ? entry.emotions : entry.emotion ? [entry.emotion] : [];
+  const intensityScale = intensityScaleFor(emotionIds);
 
   const [distortions, setDistortions] = useState<DistortionId[]>(entry.distortions ?? []);
   const [rationalResponse, setRationalResponse] = useState(entry.rationalResponse ?? '');
@@ -177,6 +178,9 @@ export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }
               value={reRatedIntensity}
               onChange={setReRatedIntensity}
               label="Интенсивность после"
+              leftLabel={intensityScale.left}
+              rightLabel={intensityScale.right}
+              distress={intensityScale.distress}
             />
             <IntensityScale
               value={beliefAfter}
