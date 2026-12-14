@@ -44,9 +44,20 @@ npm run preview  # предпросмотр сборки
 Workflow `.github/workflows/deploy.yml` собирает и публикует `dist/` при пуше в `main`.
 
 1. Запушьте репозиторий на GitHub.
-2. Settings → Pages → Source: **GitHub Actions**.
+2. Settings → Pages → **Build and deployment → Source: GitHub Actions**.
+   Важно: не «Deploy from a branch». В режиме branch Pages публикует корень репозитория
+   с исходным `index.html` (`/src/main.tsx`), который браузер не умеет выполнять —
+   получите пустой белый экран.
 3. После пуша сайт будет доступен по адресу `https://<user>.github.io/CBT/`
    (relative `base: './'` в `vite.config.ts` делает сборку независимой от под-пути).
+4. Проверка: в коде страницы (`Ctrl+U`) должен быть `./assets/index-<hash>.js`,
+   а не `/src/main.tsx`.
+
+### Белый экран — быстрая диагностика
+
+- В исходном коде страницы `/src/main.tsx` → неверный Source в Pages: переключите на GitHub Actions.
+- Открыли `dist/index.html` как файл (`file://`) → CORS блокирует модуль: используйте `npm run preview` или HTTPS-адрес.
+- `./assets/...` отдаётся 200, но всё пусто → смотрите ошибки JS в консоли (F12).
 
 ## Подключение как Telegram Mini App
 
