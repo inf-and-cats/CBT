@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { polishThought } from '../lib/ai';
 
 interface Props {
-  thought: string;
+  value: string;
   apiKey: string;
   onChange: (next: string) => void;
+  /** Подпись поля для aria-label, напр. «ситуация» — чтобы различать одинаковые кнопки. */
+  fieldLabel?: string;
 }
 
 interface Version {
@@ -13,10 +15,12 @@ interface Version {
 }
 
 /**
- * Кнопка «Исправить текст»: показывает исправленный вариант и даёт
- * применить его или оставить исходную мысль. Смысл текста не меняется.
+ * Кнопка «Исправить текст» под текстовым полем: показывает исправленный вариант
+ * и даёт применить его или оставить исходный текст. Смысл текста не меняется.
+ * После замены кнопка превращается в «Вернуть исходный текст» — до тех пор,
+ * пока пользователь не начнёт править поле сам.
  */
-export default function ThoughtPolish({ thought, apiKey, onChange }: Props) {
+export default function TextPolish({ value, apiKey, onChange, fieldLabel }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -24,15 +28,18 @@ export default function ThoughtPolish({ thought, apiKey, onChange }: Props) {
   const [applied, setApplied] = useState<Version | null>(null);
 
   // Отмену показываем, только пока пользователь не начал править текст дальше.
-  const undoAvailable = applied !== null && thought === applied.text;
+  const undoAvailable = applied !== null && value === applied.text;
+
+  const actionLabel = undoAvailable ? 'Вернуть исходный текст' : 'Исправить текст';
+  const ariaLabel = fieldLabel ? `${actionLabel}: ${fieldLabel}` : undefined;
 
   const run = async () => {
     if (!apiKey) {
       setError('Сначала укажите API-ключ DeepSeek в настройках.');
       return;
     }
-    if (!thought.trim()) {
-      setError('Сначала запишите мысль.');
+    if (!value.trim()) {
+      setError('Сначала введите текст.');
       return;
     }
     setLoading(true);
@@ -41,8 +48,8 @@ export default function ThoughtPolish({ thought, apiKey, onChange }: Props) {
     setProposal(null);
     setApplied(null);
     try {
-      const original = thought;
-      const text = await polishThought(apiKey, thought.trim());
+      const original = value;
+      const text = await polishThought(apiKey, value.trim());
       if (text.trim() === original.trim()) {
         setNotice('Опечаток не нашлось — текст уже в порядке.');
       } else {
@@ -67,12 +74,24 @@ export default function ThoughtPolish({ thought, apiKey, onChange }: Props) {
     if (!applied) return;
     onChange(applied.original);
     setApplied(null);
+    setError(null);
+    setNotice(null);
   };
 
   return (
-    <div className="ai-hint thought-polish">
-      <button type="button" className="ai-btn" onClick={run} disabled={loading}>
-        {loading ? '✨ Проверяю…' : '✨ Исправить текст'}
+    <div className="ai-hint text-polish">
+      <button
+        type="button"
+        className="ai-btn"
+        onClick={undoAvailable ? undo : run}
+        disabled={loading}
+        aria-label={ariaLabel}
+      >
+        {loading
+          ? '✨ Проверяю…'
+          : undoAvailable
+            ? '↩ Вернуть исходный текст'
+            : '✨ Исправить текст'}
       </button>
 
       {error && <p className="ai-error">{error}</p>}
@@ -97,12 +116,6 @@ export default function ThoughtPolish({ thought, apiKey, onChange }: Props) {
             </button>
           </div>
         </div>
-      )}
-
-      {undoAvailable && (
-        <button type="button" className="polish-undo" onClick={undo}>
-          ↩ Вернуть исходный текст
-        </button>
       )}
     </div>
   );

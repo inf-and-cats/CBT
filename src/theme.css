@@ -5,6 +5,7 @@
   --hint: var(--tg-theme-hint-color, #8b8b8b);
   --accent: #0f766e;
   --accent-text: #ffffff;
+  --accent-soft: rgba(15, 118, 110, 0.08);
   --border: rgba(127, 127, 127, 0.18);
   --radius: 14px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -16,6 +17,7 @@
     --surface: var(--tg-theme-secondary-bg-color, #1e2124);
     --text: var(--tg-theme-text-color, #f0f0f0);
     --hint: var(--tg-theme-hint-color, #9aa0a6);
+    --accent-soft: rgba(45, 212, 191, 0.1);
   }
 }
 
@@ -241,8 +243,14 @@ body {
 
 .entry-thought {
   margin: 0 0 8px;
+  padding: 10px 12px;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px 10px 10px 4px;
   font-size: 16px;
+  font-weight: 500;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .entry-meta {
@@ -574,6 +582,8 @@ body {
   padding: 8px 12px;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.2;
+  max-width: 100%;
   cursor: pointer;
 }
 
@@ -791,7 +801,7 @@ body {
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--accent);
-  background: rgba(15, 118, 110, 0.06);
+  background: var(--accent-soft);
 }
 
 .polish-label {
@@ -812,13 +822,17 @@ body {
   gap: 8px;
 }
 
-.polish-undo {
-  margin-top: 8px;
-  border: none;
-  background: transparent;
-  color: var(--hint);
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 0;
+/* Один столбец под полем: кнопка, сообщения и предпросмотр не слипаются в строку. */
+.text-polish {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.text-polish > .ai-error,
+.text-polish > .ai-notice,
+.text-polish > .polish-preview {
+  margin-top: 0;
+  align-self: stretch;
 }

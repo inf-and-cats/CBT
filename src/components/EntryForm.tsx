@@ -6,7 +6,7 @@ import AiHintButton from './AiHintButton';
 import DistortionPicker from './DistortionPicker';
 import EmotionPicker from './EmotionPicker';
 import IntensityScale from './IntensityScale';
-import ThoughtPolish from './ThoughtPolish';
+import TextPolish from './TextPolish';
 
 interface Props {
   settings: Settings;
@@ -111,7 +111,12 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
           onChange={(e) => setThought(e.target.value)}
         />
         {settings.aiEnabled && (
-          <ThoughtPolish thought={thought} apiKey={apiKey} onChange={setThought} />
+          <TextPolish
+            value={thought}
+            apiKey={apiKey}
+            fieldLabel="мысль"
+            onChange={setThought}
+          />
         )}
       </div>
 
@@ -147,6 +152,14 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
             value={situation}
             onChange={(e) => setSituation(e.target.value)}
           />
+          {settings.aiEnabled && (
+            <TextPolish
+              value={situation}
+              apiKey={apiKey}
+              fieldLabel="ситуация"
+              onChange={setSituation}
+            />
+          )}
         </div>
       )}
 
@@ -219,15 +232,23 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
               onChange={(e) => setRationalResponse(e.target.value)}
             />
             {settings.aiEnabled && (
-              <AiHintButton
-                step="rational"
-                apiKey={apiKey}
-                thought={thought}
-                emotionLabel={emotionLabel}
-                intensity={intensity}
-                situation={situation}
-                onInsertText={insertRational}
-              />
+              <>
+                <TextPolish
+                  value={rationalResponse}
+                  apiKey={apiKey}
+                  fieldLabel="рациональный ответ"
+                  onChange={setRationalResponse}
+                />
+                <AiHintButton
+                  step="rational"
+                  apiKey={apiKey}
+                  thought={thought}
+                  emotionLabel={emotionLabel}
+                  intensity={intensity}
+                  situation={situation}
+                  onInsertText={insertRational}
+                />
+              </>
             )}
           </div>
           <div className="field">

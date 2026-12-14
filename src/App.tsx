@@ -133,7 +133,13 @@ export default function App() {
             onCancel={() => setScreen('list')}
           />
         ) : screen === 'detail' && activeEntry ? (
-          <EntryDetail entry={activeEntry} onSave={handleSaveEntry} onBack={backToList} />
+          <EntryDetail
+            entry={activeEntry}
+            aiEnabled={settings.aiEnabled}
+            apiKey={apiKey}
+            onSave={handleSaveEntry}
+            onBack={backToList}
+          />
         ) : (
           <SettingsView
             settings={settings}

@@ -5,9 +5,12 @@ import { haptic } from '../lib/telegram';
 import type { DistortionId, Entry } from '../types';
 import DistortionPicker from './DistortionPicker';
 import IntensityScale from './IntensityScale';
+import TextPolish from './TextPolish';
 
 interface Props {
   entry: Entry;
+  aiEnabled: boolean;
+  apiKey: string;
   onSave: (entry: Entry) => Promise<void>;
   onBack: () => void;
 }
@@ -17,7 +20,7 @@ interface Props {
  * Исходный «снимок» (мысль, эмоции, интенсивность, ситуация, тело, дата) не редактируется —
  * дописываются только поля КПТ-протокола.
  */
-export default function EntryDetail({ entry, onSave, onBack }: Props) {
+export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }: Props) {
   const emotionIds = entry.emotions?.length ? entry.emotions : entry.emotion ? [entry.emotion] : [];
 
   const [distortions, setDistortions] = useState<DistortionId[]>(entry.distortions ?? []);
@@ -138,6 +141,14 @@ export default function EntryDetail({ entry, onSave, onBack }: Props) {
             value={rationalResponse}
             onChange={(e) => setRationalResponse(e.target.value)}
           />
+          {aiEnabled && (
+            <TextPolish
+              value={rationalResponse}
+              apiKey={apiKey}
+              fieldLabel="рациональный ответ"
+              onChange={setRationalResponse}
+            />
+          )}
         </div>
 
         <div className="field">
