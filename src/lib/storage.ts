@@ -1,4 +1,4 @@
-import type { Entry, Settings } from '../types';
+import type { EmotionId, Entry, Settings } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import { getTelegram, isTelegramContext } from './telegram';
 
@@ -85,6 +85,18 @@ export function storageBackendLabel(): string {
   return 'Локально в браузере (демо-режим)';
 }
 
+/** Запись в том виде, как она лежит в хранилище: могла быть сохранена до мультивыбора эмоций. */
+type StoredEntry = Omit<Entry, 'emotions'> & { emotions?: EmotionId[] };
+
+/** Приводит запись из хранилища к актуальному формату (старое одиночное `emotion` → `emotions`). */
+function normalizeEntry(raw: StoredEntry): Entry | null {
+  if (!raw || typeof raw.id !== 'string') return null;
+  const { emotion, emotions, ...rest } = raw;
+  const list =
+    Array.isArray(emotions) && emotions.length > 0 ? emotions : emotion ? [emotion] : [];
+  return { ...rest, emotions: list };
+}
+
 export async function listEntries(): Promise<Entry[]> {
   const d = driver();
   const keys = (await d.keys()).filter((k) => k.startsWith(ENTRY_PREFIX));
@@ -93,14 +105,14 @@ export async function listEntries(): Promise<Entry[]> {
       const raw = await d.get(k);
       if (!raw) return null;
       try {
-        return JSON.parse(raw) as Entry;
+        return normalizeEntry(JSON.parse(raw) as StoredEntry);
       } catch {
         return null;
       }
     }),
   );
   return parsed
-    .filter((e): e is Entry => !!e && typeof e.id === 'string')
+    .filter((e): e is Entry => e !== null)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 

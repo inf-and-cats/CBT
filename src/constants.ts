@@ -23,6 +23,11 @@ export function emotionDef(id: EmotionId): EmotionDef {
   return EMOTIONS.find((e) => e.id === id) ?? EMOTIONS[0];
 }
 
+/** Подписи нескольких эмоций через запятую (для AI-контекста и сводок). */
+export function emotionLabels(ids: EmotionId[]): string {
+  return ids.map((id) => emotionDef(id).label).join(', ');
+}
+
 export interface DistortionDef {
   id: DistortionId;
   label: string;

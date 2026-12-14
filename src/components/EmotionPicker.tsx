@@ -2,24 +2,27 @@ import { EMOTIONS } from '../constants';
 import type { EmotionId } from '../types';
 
 interface Props {
-  value: EmotionId | null;
-  onChange: (id: EmotionId) => void;
+  value: EmotionId[];
+  onChange: (ids: EmotionId[]) => void;
 }
 
 export default function EmotionPicker({ value, onChange }: Props) {
+  const toggle = (id: EmotionId) => {
+    onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  };
+
   return (
-    <div className="emotion-grid" role="radiogroup" aria-label="Эмоция">
+    <div className="emotion-grid" role="group" aria-label="Эмоции (можно выбрать несколько)">
       {EMOTIONS.map((e) => {
-        const active = value === e.id;
+        const active = value.includes(e.id);
         return (
           <button
             key={e.id}
             type="button"
-            role="radio"
-            aria-checked={active}
+            aria-pressed={active}
             className={'emotion-chip' + (active ? ' is-active' : '')}
             style={active ? { borderColor: e.color, background: `${e.color}1f` } : undefined}
-            onClick={() => onChange(e.id)}
+            onClick={() => toggle(e.id)}
           >
             <span className="emotion-emoji" aria-hidden="true">
               {e.emoji}

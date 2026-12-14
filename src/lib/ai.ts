@@ -30,7 +30,7 @@ function buildUserPrompt(ctx: AiHintContext): string {
   const base =
     `Ситуация: ${situation}\n` +
     `Автоматическая мысль: ${ctx.thought}\n` +
-    `Эмоция: ${ctx.emotionLabel} (${ctx.intensity}/10)`;
+    `Эмоции: ${ctx.emotionLabel} (${ctx.intensity}/10)`;
 
   if (ctx.step === 'distortion') {
     const labels = DISTORTIONS.map((d) => d.label).join(', ');

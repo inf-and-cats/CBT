@@ -33,16 +33,29 @@ export default function EntryList({ entries, onDelete }: Props) {
   return (
     <div className="entry-list">
       {entries.map((e) => {
-        const emo = emotionDef(e.emotion);
+        // Подстраховка для старых записей с одиночным полем emotion.
+        const emotionIds = e.emotions?.length ? e.emotions : e.emotion ? [e.emotion] : [];
         return (
           <article key={e.id} className="entry-card">
             <div className="entry-top">
-              <span
-                className="entry-badge"
-                style={{ color: emo.color, borderColor: emo.color, background: `${emo.color}14` }}
-              >
-                <span aria-hidden="true">{emo.emoji}</span> {emo.label}
-              </span>
+              <div className="entry-badges">
+                {emotionIds.map((id) => {
+                  const emo = emotionDef(id);
+                  return (
+                    <span
+                      key={id}
+                      className="entry-badge"
+                      style={{
+                        color: emo.color,
+                        borderColor: emo.color,
+                        background: `${emo.color}14`,
+                      }}
+                    >
+                      <span aria-hidden="true">{emo.emoji}</span> {emo.label}
+                    </span>
+                  );
+                })}
+              </div>
               <span className="entry-intensity" title="Интенсивность">
                 {e.intensity}/10
               </span>

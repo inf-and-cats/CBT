@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BODY_SENSATIONS, emotionDef } from '../constants';
+import { BODY_SENSATIONS, emotionLabels } from '../constants';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, EmotionId, Entry, Settings } from '../types';
 import AiHintButton from './AiHintButton';
@@ -20,7 +20,7 @@ function makeId(): string {
 
 export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props) {
   const [thought, setThought] = useState('');
-  const [emotion, setEmotion] = useState<EmotionId | null>(null);
+  const [emotions, setEmotions] = useState<EmotionId[]>([]);
   const [intensity, setIntensity] = useState(5);
   const [situation, setSituation] = useState('');
   const [body, setBody] = useState<string[]>([]);
@@ -37,8 +37,8 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
 
   const [saving, setSaving] = useState(false);
 
-  const emotionLabel = emotion ? emotionDef(emotion).label : 'не указана';
-  const canSave = thought.trim().length > 0 && emotion !== null && !saving;
+  const emotionLabel = emotions.length ? emotionLabels(emotions) : 'не указаны';
+  const canSave = thought.trim().length > 0 && emotions.length > 0 && !saving;
 
   const toggleBody = (item: string) => {
     setBody((prev) => (prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]));
@@ -61,14 +61,14 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
   };
 
   const handleSave = async () => {
-    if (!canSave || !emotion) return;
+    if (!canSave || emotions.length === 0) return;
     setSaving(true);
     try {
       const entry: Entry = {
         id: makeId(),
         createdAt: new Date().toISOString(),
         thought: thought.trim(),
-        emotion,
+        emotions,
         intensity,
       };
       if (situation.trim()) entry.situation = situation.trim();
@@ -112,8 +112,10 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
       </div>
 
       <div className="field">
-        <span className="field-label">Что ты чувствуешь?</span>
-        <EmotionPicker value={emotion} onChange={setEmotion} />
+        <span className="field-label">
+          Что ты чувствуешь? <span className="muted">(можно несколько)</span>
+        </span>
+        <EmotionPicker value={emotions} onChange={setEmotions} />
       </div>
 
       <div className="field">

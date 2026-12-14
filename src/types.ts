@@ -26,7 +26,13 @@ export interface Entry {
   createdAt: string;
   /** Автоматическая мысль (обязательное) */
   thought: string;
-  emotion: EmotionId;
+  /** Эмоции (можно выбрать несколько) */
+  emotions: EmotionId[];
+  /**
+   * Устаревшее поле одиночной эмоции.
+   * Встречается только в старых записях; при загрузке переносится в `emotions`.
+   */
+  emotion?: EmotionId;
   /** Интенсивность по шкале SUDS 0-10 */
   intensity: number;
   /** Ситуация / триггер (опционально) */
