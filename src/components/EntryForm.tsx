@@ -6,6 +6,7 @@ import AiHintButton from './AiHintButton';
 import DistortionPicker from './DistortionPicker';
 import EmotionPicker from './EmotionPicker';
 import IntensityScale from './IntensityScale';
+import ThoughtPolish from './ThoughtPolish';
 
 interface Props {
   settings: Settings;
@@ -109,6 +110,9 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
           value={thought}
           onChange={(e) => setThought(e.target.value)}
         />
+        {settings.aiEnabled && (
+          <ThoughtPolish thought={thought} apiKey={apiKey} onChange={setThought} />
+        )}
       </div>
 
       <div className="field">

@@ -65,7 +65,43 @@ function matchDistortion(text: string): DistortionId | undefined {
   return undefined;
 }
 
-export async function getAiHints(apiKey: string, ctx: AiHintContext): Promise<AiChip[]> {
+const POLISH_SYSTEM_PROMPT =
+  'Ты — корректор текста для дневника мыслей. Исправляешь только опечатки, пунктуацию и грамматику. ' +
+  'Смысл, формулировки и тон автора менять запрещено. Отвечай только исправленным текстом, без пояснений.';
+
+function buildPolishPrompt(thought: string): string {
+  return (
+    'Исправь в тексте ниже ТОЛЬКО опечатки, пунктуацию, грамматические ошибки и очевидную несвязность. ' +
+    'Строго запрещено: менять смысл, добавлять или убирать мысли, перефразировать, делать текст «литературнее» ' +
+    'или «умнее», добавлять оценки и выводы, менять тон, лицо и местоимения. ' +
+    'Сохрани длину, разбивку и просторечия автора примерно как в оригинале. ' +
+    'Верни ТОЛЬКО исправленный текст, без пояснений, заголовков и кавычек.\n\n' +
+    `Текст:\n${thought}`
+  );
+}
+
+function stripWrappingQuotes(s: string): string {
+  const opens = '«"„“';
+  const closes = '»"”“';
+  if (s.length >= 2 && opens.includes(s[0]) && closes.includes(s[s.length - 1])) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+}
+
+function cleanPolished(raw: string): string {
+  let s = raw.trim();
+  // На случай, если модель обернула ответ в код-блок или кавычки.
+  s = s.replace(/^```[a-z]*\n?/i, '').replace(/```$/, '').trim();
+  return stripWrappingQuotes(s);
+}
+
+async function callDeepSeek(
+  apiKey: string,
+  messages: { role: 'system' | 'user'; content: string }[],
+  temperature: number,
+  maxTokens: number,
+): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
@@ -77,12 +113,9 @@ export async function getAiHints(apiKey: string, ctx: AiHintContext): Promise<Ai
       },
       body: JSON.stringify({
         model: MODEL,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: buildUserPrompt(ctx) },
-        ],
-        temperature: 0.6,
-        max_tokens: 300,
+        messages,
+        temperature,
+        max_tokens: maxTokens,
         stream: false,
       }),
       signal: controller.signal,
@@ -98,22 +131,56 @@ export async function getAiHints(apiKey: string, ctx: AiHintContext): Promise<Ai
     const data = (await res.json()) as {
       choices?: { message?: { content?: string } }[];
     };
-    const content = data.choices?.[0]?.message?.content ?? '';
-
-    const chips: AiChip[] = [];
-    for (const rawLine of content.split('\n')) {
-      const text = cleanLine(rawLine);
-      if (!text) continue;
-      const chip: AiChip = { text };
-      if (ctx.step === 'distortion') {
-        const id = matchDistortion(text);
-        if (id) chip.distortionId = id;
-      }
-      chips.push(chip);
-      if (chips.length >= 3) break;
-    }
-    return chips;
+    return data.choices?.[0]?.message?.content ?? '';
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function getAiHints(apiKey: string, ctx: AiHintContext): Promise<AiChip[]> {
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: buildUserPrompt(ctx) },
+    ],
+    0.6,
+    300,
+  );
+
+  const chips: AiChip[] = [];
+  for (const rawLine of content.split('\n')) {
+    const text = cleanLine(rawLine);
+    if (!text) continue;
+    const chip: AiChip = { text };
+    if (ctx.step === 'distortion') {
+      const id = matchDistortion(text);
+      if (id) chip.distortionId = id;
+    }
+    chips.push(chip);
+    if (chips.length >= 3) break;
+  }
+  return chips;
+}
+
+/**
+ * Корректура мысли: только опечатки, пунктуация и грамматика.
+ * Смысл и формулировки автора не меняются — это жёстко прописано в промпте.
+ */
+export async function polishThought(apiKey: string, thought: string): Promise<string> {
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: POLISH_SYSTEM_PROMPT },
+      { role: 'user', content: buildPolishPrompt(thought) },
+    ],
+    0.2,
+    600,
+  );
+
+  const cleaned = cleanPolished(content);
+  if (!cleaned) {
+    throw new Error('Не получилось разобрать ответ. Попробуйте ещё раз.');
+  }
+  return cleaned;
 }

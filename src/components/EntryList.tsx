@@ -1,26 +1,14 @@
 import { distortionDef, emotionDef } from '../constants';
+import { formatDateTime } from '../lib/format';
 import type { Entry } from '../types';
 
 interface Props {
   entries: Entry[];
+  onOpen: (entry: Entry) => void;
   onDelete: (id: string) => void;
 }
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  try {
-    return new Intl.DateTimeFormat('ru-RU', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(d);
-  } catch {
-    return d.toLocaleString();
-  }
-}
-
-export default function EntryList({ entries, onDelete }: Props) {
+export default function EntryList({ entries, onOpen, onDelete }: Props) {
   if (entries.length === 0) {
     return (
       <div className="empty">
@@ -35,8 +23,23 @@ export default function EntryList({ entries, onDelete }: Props) {
       {entries.map((e) => {
         // Подстраховка для старых записей с одиночным полем emotion.
         const emotionIds = e.emotions?.length ? e.emotions : e.emotion ? [e.emotion] : [];
+        const worked = Boolean(e.distortions?.length || e.rationalResponse?.trim());
         return (
-          <article key={e.id} className="entry-card">
+          <article
+            key={e.id}
+            className="entry-card entry-card-btn"
+            role="button"
+            tabIndex={0}
+            aria-label={`Открыть запись: ${e.thought}`}
+            onClick={() => onOpen(e)}
+            onKeyDown={(ev) => {
+              if (ev.target !== ev.currentTarget) return;
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                onOpen(e);
+              }
+            }}
+          >
             <div className="entry-top">
               <div className="entry-badges">
                 {emotionIds.map((id) => {
@@ -63,7 +66,10 @@ export default function EntryList({ entries, onDelete }: Props) {
                 type="button"
                 className="entry-del"
                 aria-label="Удалить запись"
-                onClick={() => onDelete(e.id)}
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  onDelete(e.id);
+                }}
               >
                 ×
               </button>
@@ -115,7 +121,10 @@ export default function EntryList({ entries, onDelete }: Props) {
               </p>
             )}
 
-            <div className="entry-date">{formatDate(e.createdAt)}</div>
+            <div className="entry-date">
+              {worked && <span className="entry-worked">✓ Проработано</span>}
+              {formatDateTime(e.createdAt)}
+            </div>
           </article>
         );
       })}

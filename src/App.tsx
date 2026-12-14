@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import EntryDetail from './components/EntryDetail';
 import EntryForm from './components/EntryForm';
 import EntryList from './components/EntryList';
 import SettingsView from './components/Settings';
@@ -15,11 +16,12 @@ import {
 import type { Entry, Settings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 
-type Screen = 'list' | 'new' | 'settings';
+type Screen = 'list' | 'new' | 'detail' | 'settings';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('list');
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [apiKey, setApiKey] = useState('');
   const [ready, setReady] = useState(false);
@@ -44,9 +46,21 @@ export default function App() {
     setScreen('new');
   };
 
+  const openEntry = (entry: Entry) => {
+    haptic('impact');
+    setActiveEntry(entry);
+    setScreen('detail');
+  };
+
+  const backToList = () => {
+    setActiveEntry(null);
+    setScreen('list');
+  };
+
   const handleSaveEntry = async (entry: Entry) => {
     await saveEntry(entry);
     setEntries(await listEntries());
+    setActiveEntry(null);
     setScreen('list');
   };
 
@@ -89,11 +103,13 @@ export default function App() {
               type="button"
               className="header-btn"
               aria-label="Назад"
-              onClick={() => setScreen('list')}
+              onClick={backToList}
             >
               ←
             </button>
-            <h1 className="header-title">{screen === 'new' ? 'Новая мысль' : 'Настройки'}</h1>
+            <h1 className="header-title">
+              {screen === 'new' ? 'Новая мысль' : screen === 'detail' ? 'Проработка' : 'Настройки'}
+            </h1>
             <span className="header-spacer" />
           </>
         )}
@@ -104,7 +120,7 @@ export default function App() {
           <p className="muted center">Загрузка…</p>
         ) : screen === 'list' ? (
           <>
-            <EntryList entries={entries} onDelete={handleDelete} />
+            <EntryList entries={entries} onOpen={openEntry} onDelete={handleDelete} />
             <button type="button" className="fab" onClick={openNew}>
               ＋ Записать мысль
             </button>
@@ -116,6 +132,8 @@ export default function App() {
             onSave={handleSaveEntry}
             onCancel={() => setScreen('list')}
           />
+        ) : screen === 'detail' && activeEntry ? (
+          <EntryDetail entry={activeEntry} onSave={handleSaveEntry} onBack={backToList} />
         ) : (
           <SettingsView
             settings={settings}
