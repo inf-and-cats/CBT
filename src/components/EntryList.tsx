@@ -1,4 +1,5 @@
 import { distortionDef, emotionDef } from '../constants';
+import { isWorked } from '../lib/analytics';
 import { formatDateTime } from '../lib/format';
 import type { Entry } from '../types';
 import BodyTags from './BodyTags';
@@ -24,7 +25,7 @@ export default function EntryList({ entries, onOpen, onDelete }: Props) {
       {entries.map((e) => {
         // Подстраховка для старых записей с одиночным полем emotion.
         const emotionIds = e.emotions?.length ? e.emotions : e.emotion ? [e.emotion] : [];
-        const worked = Boolean(e.distortions?.length || e.rationalResponse?.trim());
+        const worked = isWorked(e);
         return (
           <article
             key={e.id}
@@ -85,6 +86,16 @@ export default function EntryList({ entries, onOpen, onDelete }: Props) {
             )}
 
             <BodyTags items={e.body ?? []} />
+
+            {e.tags && e.tags.length > 0 && (
+              <div className="entry-tags">
+                {e.tags.map((t) => (
+                  <span key={t} className="tag-chip">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            )}
 
             {e.distortions && e.distortions.length > 0 && (
               <div className="entry-distortions">

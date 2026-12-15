@@ -184,3 +184,210 @@ export async function polishThought(apiKey: string, thought: string): Promise<st
   }
   return cleaned;
 }
+
+/* ---------- Явные AI-действия второй итерации (только по нажатию) ---------- */
+
+export interface AiTagsContext {
+  thought: string;
+  /** Эмоции через запятую (подписи) */
+  emotions?: string;
+  situation?: string;
+}
+
+function buildTagsPrompt(ctx: AiTagsContext): string {
+  const situation = ctx.situation?.trim() ? ctx.situation.trim() : '(не указана)';
+  const emotions = ctx.emotions?.trim() ? ctx.emotions.trim() : '(не указаны)';
+  return (
+    `Ситуация: ${situation}\n` +
+    `Автоматическая мысль: ${ctx.thought}\n` +
+    `Эмоции: ${emotions}\n\n` +
+    'Задача: определи 1–3 короткие темы этой записи — о чём она ' +
+    '(например: работа, учёба, отношения, семья, здоровье, финансы, самооценка, будущее, отдых).\n' +
+    'Формат: по одной теме на строку, одно-два слова, в нижнем регистре, без нумерации, кавычек и пояснений. ' +
+    'Максимум 3 темы.'
+  );
+}
+
+/** Разбор ответа модели в список коротких тем (1–3 штуки, нижний регистр, без повторов). */
+export function parseTagSuggestions(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of raw.split('\n')) {
+    let tag = cleanLine(rawLine)
+      .replace(/^#\s*/, '')
+      .trim()
+      .toLowerCase();
+    const colon = tag.indexOf(':');
+    if (colon !== -1) tag = tag.slice(colon + 1).trim();
+    // Отсекаем пояснения после темы: «работа — коллеги» → «работа».
+    tag = tag.split(/\s+[—–-]\s+|[;,(]/)[0].replace(/[.,;:!?]+$/g, '').trim();
+    if (!tag || tag.length > 24) continue;
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    out.push(tag);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** AI-темы записи: 1–3 короткие темы по мысли. Запрос уходит только по явному нажатию. */
+export async function suggestTags(apiKey: string, ctx: AiTagsContext): Promise<string[]> {
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: buildTagsPrompt(ctx) },
+    ],
+    0.3,
+    100,
+  );
+  const tags = parseTagSuggestions(content);
+  if (tags.length === 0) {
+    throw new Error('Не получилось разобрать темы. Попробуйте ещё раз.');
+  }
+  return tags;
+}
+
+export interface AiQueueItem {
+  id: string;
+  /** Короткая дата для контекста давности */
+  date: string;
+  thought: string;
+  /** Эмоции через запятую (подписи) */
+  emotions: string;
+  intensity: number;
+}
+
+export interface AiQueueOrder {
+  /** Все id: сначала в порядке AI, затем остальные (в исходном порядке очереди) */
+  order: string[];
+  /** Короткое пояснение порядка по id записи */
+  reasons: Record<string, string>;
+  /** Сколько пунктов AI вернул в распознаваемом формате */
+  matched: number;
+}
+
+function buildQueueOrderPrompt(items: AiQueueItem[]): string {
+  const lines = items.map((it, i) => {
+    const emo = it.emotions.trim() || 'эмоции не указаны';
+    return `${i + 1}. ${it.date} · ${emo} · ${it.intensity}/10: «${it.thought}»`;
+  });
+  return (
+    'Ниже — непроработанные записи дневника мыслей (номер. дата · эмоции · интенсивность 0–10: мысль).\n' +
+    lines.join('\n') +
+    '\n\nЗадача: предложи порядок, в котором эти записи лучше проработать — от важного к менее важному. ' +
+    'Учитывай интенсивность и повторяющиеся темы/эмоции; более давние записи при прочих равных — раньше.\n' +
+    `Формат: каждая строка «номер — короткое пояснение до 8 слов», строго номера из списка 1–${items.length}, без повторов. ` +
+    `Всего строк: ${items.length}.`
+  );
+}
+
+/** Разбор ответа «номер — пояснение» в порядок id и пояснения. */
+export function parseQueueOrder(raw: string, ids: string[]): AiQueueOrder {
+  const reasons: Record<string, string> = {};
+  const order: string[] = [];
+  const used = new Set<string>();
+  const total = ids.length;
+  for (const rawLine of raw.split('\n')) {
+    const cleaned = rawLine.trim().replace(/^[-*•]\s*/, '');
+    if (!cleaned) continue;
+    const m = cleaned.match(/^(\d{1,3})\s*(?:[—–\-–:.)]|\s)\s*(.*)$/);
+    if (!m) continue;
+    const idx = Number.parseInt(m[1], 10);
+    if (!Number.isInteger(idx) || idx < 1 || idx > total) continue;
+    const id = ids[idx - 1];
+    if (used.has(id)) continue;
+    used.add(id);
+    order.push(id);
+    const why = cleanLine(m[2] ?? '');
+    if (why) reasons[id] = why.length > 80 ? `${why.slice(0, 79).trimEnd()}…` : why;
+  }
+  // Пункты, которые AI не упомянул, идут следом в исходном порядке.
+  for (const id of ids) if (!used.has(id)) order.push(id);
+  return { order, reasons, matched: used.size };
+}
+
+/** AI-порядок очереди «Проработать». Запрос уходит только по явному нажатию. */
+export async function suggestQueueOrder(apiKey: string, items: AiQueueItem[]): Promise<AiQueueOrder> {
+  if (items.length === 0) return { order: [], reasons: {}, matched: 0 };
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: buildQueueOrderPrompt(items) },
+    ],
+    0.3,
+    600,
+  );
+  return parseQueueOrder(content, items.map((i) => i.id));
+}
+
+export interface AiSummaryEntry {
+  date: string;
+  /** Эмоции через запятую (подписи) */
+  emotions: string;
+  intensity: number;
+  thought: string;
+  distortions?: string;
+  rationalResponse?: string;
+  reRatedIntensity?: number;
+  beliefBefore?: number;
+  beliefAfter?: number;
+}
+
+export interface AiSummaryContext {
+  periodLabel: string;
+  entries: AiSummaryEntry[];
+  worked: number;
+  avgTone: number | null;
+}
+
+const SUMMARY_SYSTEM_PROMPT =
+  'Ты — деликатный помощник по когнитивно-поведенческой терапии (КПТ). Ты не ставишь диагнозы, не осуждаешь ' +
+  'и не даёшь медицинских рекомендаций. Отвечай коротким связным текстом на русском, без списков, заголовков ' +
+  'и вступлений.';
+
+function clip(s: string, max: number): string {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+function buildSummaryPrompt(ctx: AiSummaryContext): string {
+  const lines = ctx.entries.map((e, i) => {
+    let line = `${i + 1}. ${e.date} · ${e.emotions || 'эмоции не указаны'} · ${e.intensity}/10: «${clip(e.thought, 200)}»`;
+    if (e.distortions) line += ` | искажения: ${e.distortions}`;
+    if (e.rationalResponse) line += ` | рациональный ответ: «${clip(e.rationalResponse, 160)}»`;
+    if (e.reRatedIntensity !== undefined) line += ` | после: ${e.reRatedIntensity}/10`;
+    if (e.beliefBefore !== undefined && e.beliefAfter !== undefined) {
+      line += ` | вера в мысль: ${e.beliefBefore}% → ${e.beliefAfter}%`;
+    }
+    return line;
+  });
+  const tone = ctx.avgTone !== null ? ` Средний тон: ${ctx.avgTone.toFixed(1)} из ±10.` : '';
+  return (
+    `Период: ${ctx.periodLabel}. Записей: ${ctx.entries.length}, проработано: ${ctx.worked}.${tone}\n\n` +
+    `Записи:\n${lines.join('\n')}\n\n` +
+    'Задача: напиши поддерживающий итог периода для самого автора записей — 3–5 коротких предложений. ' +
+    'Что повторяется (ситуации, эмоции, темы), что уже получается в проработке, на что можно бережно обратить внимание. ' +
+    'Обращайся на «ты», без оценок, морализаторства, списков и заголовков. ' +
+    'Опирайся только на текст записей, не выдумывай факты.'
+  );
+}
+
+/** «Итог периода»: короткий поддерживающий текст по записям. Запрос уходит только по явному нажатию. */
+export async function periodSummary(apiKey: string, ctx: AiSummaryContext): Promise<string> {
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: SUMMARY_SYSTEM_PROMPT },
+      { role: 'user', content: buildSummaryPrompt(ctx) },
+    ],
+    0.5,
+    450,
+  );
+  const text = cleanPolished(content);
+  if (!text) {
+    throw new Error('Не получилось разобрать ответ. Попробуйте ещё раз.');
+  }
+  return text;
+}

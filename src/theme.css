@@ -903,13 +903,15 @@ body {
 .tabbar-inner {
   max-width: 560px;
   margin: 0 auto;
-  padding: 0 12px;
+  padding: 0 6px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .tabbar-item {
   height: var(--tabbar-h);
+  min-width: 0;
+  padding: 0 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -918,9 +920,17 @@ body {
   border: none;
   background: transparent;
   color: var(--hint);
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Длинные подписи вроде «Проработать» не должны ломать сетку из четырёх вкладок. */
+.tabbar-item > span:last-child {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tabbar-item.is-active {
@@ -1200,4 +1210,123 @@ body {
 
 .progress-arrow {
   color: var(--hint);
+}
+
+/* ---------- Очередь «Проработать», темы, итог периода ---------- */
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.queue-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.queue-ai > .ai-error,
+.queue-ai > .ai-notice {
+  margin-top: 0;
+}
+
+.queue-why {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.queue-date {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.queue-go {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* AI-темы записи */
+.tag-list,
+.entry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.entry-tags {
+  margin-top: 10px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--hint);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tag-remove {
+  border: none;
+  background: transparent;
+  color: var(--hint);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 0 0 2px;
+  cursor: pointer;
+}
+
+.tags-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tags-ai > .muted {
+  margin: 0;
+}
+
+/* Темы в аналитике */
+.topic-fill {
+  background: var(--accent);
+}
+
+/* «Итог периода» */
+.ai-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-summary > .ai-btn {
+  align-self: flex-start;
+}
+
+.ai-summary > .analytics-note,
+.ai-summary > .muted,
+.ai-summary > .ai-error {
+  margin-top: 0;
+}
+
+.ai-summary-text {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }

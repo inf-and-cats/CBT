@@ -5,6 +5,7 @@ import EntryForm from './components/EntryForm';
 import EntryList from './components/EntryList';
 import SettingsView from './components/Settings';
 import TabBar, { type TabId } from './components/TabBar';
+import WorkQueue from './components/WorkQueue';
 import { haptic } from './lib/telegram';
 import {
   apiKeyStore,
@@ -18,25 +19,30 @@ import {
 import type { Entry, Settings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 
-type Screen = 'list' | 'new' | 'detail' | 'analytics' | 'settings';
+type Screen = 'list' | 'new' | 'detail' | 'work' | 'analytics' | 'settings';
+
+/** Куда возвращаться после просмотра/сохранения записи. */
+type EntryOrigin = 'list' | 'work';
 
 const TITLES: Record<Screen, string> = {
   list: 'Дневник мыслей',
   new: 'Новая мысль',
   detail: 'Проработка',
+  work: 'Проработать',
   analytics: 'Аналитика',
   settings: 'Настройки',
 };
 
 /** Верхнеуровневые экраны — с нижней навигацией; остальные открываются внутри и имеют кнопку «назад». */
 function isTopScreen(screen: Screen): screen is TabId {
-  return screen === 'list' || screen === 'analytics' || screen === 'settings';
+  return screen === 'list' || screen === 'work' || screen === 'analytics' || screen === 'settings';
 }
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('list');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
+  const [entryOrigin, setEntryOrigin] = useState<EntryOrigin>('list');
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [apiKey, setApiKey] = useState('');
   const [ready, setReady] = useState(false);
@@ -58,25 +64,34 @@ export default function App() {
 
   const openNew = () => {
     haptic('impact');
+    setEntryOrigin('list');
     setScreen('new');
   };
 
-  const openEntry = (entry: Entry) => {
+  const openEntry = (entry: Entry, origin: EntryOrigin) => {
     haptic('impact');
+    setEntryOrigin(origin);
     setActiveEntry(entry);
     setScreen('detail');
   };
 
-  const backToList = () => {
+  const backFromDetail = () => {
     setActiveEntry(null);
-    setScreen('list');
+    setScreen(entryOrigin);
+  };
+
+  const handleBack = () => {
+    if (screen === 'new') setScreen('list');
+    else backFromDetail();
   };
 
   const handleSaveEntry = async (entry: Entry) => {
     await saveEntry(entry);
     setEntries(await listEntries());
+    // Из очереди «Проработать» возвращаемся в очередь, из новой записи — в список.
+    const origin = activeEntry ? entryOrigin : 'list';
     setActiveEntry(null);
-    setScreen('list');
+    setScreen(origin);
   };
 
   const handleDelete = async (id: string) => {
@@ -100,6 +115,7 @@ export default function App() {
     if (tab === screen) return;
     haptic('selection');
     setActiveEntry(null);
+    setEntryOrigin('list');
     setScreen(tab);
   };
 
@@ -117,7 +133,7 @@ export default function App() {
             type="button"
             className="header-btn"
             aria-label="Назад"
-            onClick={backToList}
+            onClick={handleBack}
           >
             ←
           </button>
@@ -131,7 +147,11 @@ export default function App() {
           <p className="muted center">Загрузка…</p>
         ) : screen === 'list' ? (
           <>
-            <EntryList entries={entries} onOpen={openEntry} onDelete={handleDelete} />
+            <EntryList
+              entries={entries}
+              onOpen={(e) => openEntry(e, 'list')}
+              onDelete={handleDelete}
+            />
             <button type="button" className="fab" onClick={openNew}>
               ＋ Записать мысль
             </button>
@@ -149,10 +169,17 @@ export default function App() {
             aiEnabled={settings.aiEnabled}
             apiKey={apiKey}
             onSave={handleSaveEntry}
-            onBack={backToList}
+            onBack={backFromDetail}
+          />
+        ) : screen === 'work' ? (
+          <WorkQueue
+            entries={entries}
+            aiEnabled={settings.aiEnabled}
+            apiKey={apiKey}
+            onOpen={(e) => openEntry(e, 'work')}
           />
         ) : screen === 'analytics' ? (
-          <Analytics entries={entries} />
+          <Analytics entries={entries} aiEnabled={settings.aiEnabled} apiKey={apiKey} />
         ) : (
           <SettingsView
             settings={settings}

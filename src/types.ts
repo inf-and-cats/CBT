@@ -55,6 +55,8 @@ export interface Entry {
   reRatedIntensity?: number;
   /** Вера в исходную мысль после, 0-100 % */
   beliefAfter?: number;
+  /** Короткие темы записи (AI-разметка по явному нажатию), напр. «работа», «отношения» */
+  tags?: string[];
 }
 
 export type Depth = 'quick' | 'full';

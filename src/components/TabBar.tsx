@@ -1,4 +1,4 @@
-export type TabId = 'list' | 'analytics' | 'settings';
+export type TabId = 'list' | 'work' | 'analytics' | 'settings';
 
 interface Props {
   active: TabId;
@@ -7,11 +7,12 @@ interface Props {
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'list', label: 'Записи', icon: '📝' },
+  { id: 'work', label: 'Проработать', icon: '🧭' },
   { id: 'analytics', label: 'Аналитика', icon: '📊' },
   { id: 'settings', label: 'Настройки', icon: '⚙︎' },
 ];
 
-/** Нижняя навигация по трём верхнеуровневым разделам. */
+/** Нижняя навигация по четырём верхнеуровневым разделам. */
 export default function TabBar({ active, onChange }: Props) {
   return (
     <nav className="tabbar" aria-label="Разделы">

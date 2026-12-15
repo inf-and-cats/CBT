@@ -15,6 +15,11 @@ export function entryTone(entry: Entry): number {
   return negative ? -entry.intensity : entry.intensity;
 }
 
+/** Запись проработана, если отмечены искажения или написан рациональный ответ. */
+export function isWorked(entry: Entry): boolean {
+  return Boolean(entry.distortions?.length || entry.rationalResponse?.trim());
+}
+
 /** Локальная дата в формате YYYY-MM-DD (без сдвига в UTC). */
 export function localDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -330,12 +335,36 @@ export interface PeriodSummary {
 
 /** Сводка по записям периода: сколько всего, сколько проработано, средний тон. */
 export function summarize(entries: Entry[]): PeriodSummary {
-  const worked = entries.filter((e) =>
-    Boolean(e.distortions?.length || e.rationalResponse?.trim()),
-  ).length;
+  const worked = entries.filter(isWorked).length;
   return {
     total: entries.length,
     worked,
     avgTone: avg(entries.map(entryTone)),
   };
+}
+
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+/** Частотность тем (AI-тегов) среди записей. Регистр не важен, показываем первое написание. */
+export function tagCounts(entries: Entry[]): TagCount[] {
+  const acc = new Map<string, TagCount>();
+  for (const e of entries) {
+    const seen = new Set<string>();
+    for (const raw of e.tags ?? []) {
+      const tag = raw.trim();
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const cur = acc.get(key);
+      if (cur) cur.count += 1;
+      else acc.set(key, { tag, count: 1 });
+    }
+  }
+  return [...acc.values()].sort(
+    (a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'ru'),
+  );
 }

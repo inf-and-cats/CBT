@@ -4,6 +4,7 @@ import {
   periodEntries,
   progressStats,
   summarize,
+  tagCounts,
   trendBuckets,
   type Granularity,
 } from '../lib/analytics';
@@ -11,11 +12,15 @@ import { formatTone } from '../lib/format';
 import type { Entry } from '../types';
 import EmotionBreakdown from './EmotionBreakdown';
 import MoodCalendar from './MoodCalendar';
+import PeriodSummary from './PeriodSummary';
 import ProgressCard from './ProgressCard';
+import TagBreakdown from './TagBreakdown';
 import ToneTrend from './ToneTrend';
 
 interface Props {
   entries: Entry[];
+  aiEnabled: boolean;
+  apiKey: string;
 }
 
 const PERIODS: { id: Granularity; label: string }[] = [
@@ -25,13 +30,22 @@ const PERIODS: { id: Granularity; label: string }[] = [
   { id: 'all', label: 'Всё' },
 ];
 
-/** Экран аналитики: календарь настроения, тренд, эмоции за период и итог проработки. */
-export default function Analytics({ entries }: Props) {
+/** Подписи периодов для промпта «Итог периода». */
+const PERIOD_SUMMARY_LABELS: Record<Granularity, string> = {
+  week: 'текущая неделя (Пн–Вс)',
+  month: 'текущий месяц',
+  year: 'последние 12 месяцев',
+  all: 'всё время',
+};
+
+/** Экран аналитики: календарь настроения, тренд, эмоции и темы за период, итог проработки. */
+export default function Analytics({ entries, aiEnabled, apiKey }: Props) {
   const [period, setPeriod] = useState<Granularity>('month');
 
   const scoped = useMemo(() => periodEntries(entries, period), [entries, period]);
   const buckets = useMemo(() => trendBuckets(entries, period), [entries, period]);
   const emotions = useMemo(() => emotionCounts(scoped), [scoped]);
+  const topics = useMemo(() => tagCounts(scoped), [scoped]);
   const summary = useMemo(() => summarize(scoped), [scoped]);
   const progress = useMemo(() => progressStats(entries), [entries]);
 
@@ -80,7 +94,28 @@ export default function Analytics({ entries }: Props) {
         <EmotionBreakdown items={emotions} />
       </section>
 
+      {(topics.length > 0 || aiEnabled) && (
+        <section className="analytics-card">
+          <h2 className="analytics-title">Темы за период</h2>
+          {topics.length > 0 ? (
+            <TagBreakdown items={topics} />
+          ) : (
+            <p className="analytics-note">
+              Пока нет тем. Открой запись и нажми «✨ Определить темы» — AI разметит мысли, и здесь
+              появится разбивка по темам.
+            </p>
+          )}
+        </section>
+      )}
+
       <ProgressCard stats={progress} />
+
+      <PeriodSummary
+        entries={scoped}
+        periodLabel={PERIOD_SUMMARY_LABELS[period]}
+        aiEnabled={aiEnabled}
+        apiKey={apiKey}
+      />
     </div>
   );
 }

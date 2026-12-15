@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { emotionDef, intensityScaleFor } from '../constants';
+import { suggestTags } from '../lib/ai';
 import { formatDateTime } from '../lib/format';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, Entry } from '../types';
@@ -7,6 +8,9 @@ import BodyTags from './BodyTags';
 import DistortionPicker from './DistortionPicker';
 import IntensityScale from './IntensityScale';
 import TextPolish from './TextPolish';
+
+/** Максимум тем на одну запись. */
+const MAX_TAGS = 5;
 
 interface Props {
   entry: Entry;
@@ -36,6 +40,46 @@ export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }
   );
   const [beliefAfter, setBeliefAfter] = useState(entry.beliefAfter ?? entry.beliefBefore ?? 80);
   const [saving, setSaving] = useState(false);
+  const [tags, setTags] = useState<string[]>(entry.tags ?? []);
+  const [tagsLoading, setTagsLoading] = useState(false);
+  const [tagsError, setTagsError] = useState<string | null>(null);
+  const [tagsNotice, setTagsNotice] = useState<string | null>(null);
+
+  const removeTag = (tag: string) => {
+    setTags((prev) => prev.filter((t) => t !== tag));
+    setTagsNotice(null);
+  };
+
+  const runTags = async () => {
+    if (!apiKey) {
+      setTagsError('Сначала укажите API-ключ DeepSeek в настройках.');
+      return;
+    }
+    setTagsLoading(true);
+    setTagsError(null);
+    setTagsNotice(null);
+    try {
+      const suggested = await suggestTags(apiKey, {
+        thought: entry.thought,
+        situation: entry.situation,
+        emotions: emotionIds.map((id) => emotionDef(id).label).join(', '),
+      });
+      const known = new Set(tags.map((t) => t.toLowerCase()));
+      const additions = suggested
+        .filter((t) => !known.has(t.toLowerCase()))
+        .slice(0, Math.max(0, MAX_TAGS - tags.length));
+      if (additions.length === 0) {
+        setTagsNotice('Новых тем не нашлось — запись уже размечена.');
+      } else {
+        setTags([...tags, ...additions]);
+        setTagsNotice('Темы добавлены — сохранятся вместе с проработкой.');
+      }
+    } catch (e) {
+      setTagsError(e instanceof Error ? e.message : 'Не удалось определить темы.');
+    } finally {
+      setTagsLoading(false);
+    }
+  };
 
   const toggleReRated = () => {
     if (!reRated) {
@@ -56,6 +100,8 @@ export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }
     else delete next.rationalResponse;
     if (distortions.length || cleanRational) next.beliefBefore = beliefBefore;
     else delete next.beliefBefore;
+    if (tags.length) next.tags = tags;
+    else delete next.tags;
     if (reRated) {
       next.reRatedIntensity = reRatedIntensity;
       next.beliefAfter = beliefAfter;
@@ -121,6 +167,51 @@ export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }
         }}
       >
         <h2 className="detail-title">🧭 Проработать мысль</h2>
+
+        {(aiEnabled || tags.length > 0) && (
+          <div className="field">
+            <span className="field-label">Темы</span>
+            {tags.length > 0 && (
+              <div className="tag-list">
+                {tags.map((t) => (
+                  <span key={t} className="tag-chip">
+                    {t}
+                    <button
+                      type="button"
+                      className="tag-remove"
+                      aria-label={`Убрать тему ${t}`}
+                      onClick={() => removeTag(t)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {aiEnabled && (
+              <div className="tags-ai">
+                <button
+                  type="button"
+                  className="ai-btn"
+                  onClick={() => void runTags()}
+                  disabled={tagsLoading}
+                >
+                  {tagsLoading
+                    ? '✨ Определяю темы…'
+                    : tags.length
+                      ? '✨ Обновить темы'
+                      : '✨ Определить темы'}
+                </button>
+                <p className="muted small">
+                  AI подберёт 1–3 короткие темы по тексту мысли — разбивка по темам появится в
+                  аналитике.
+                </p>
+              </div>
+            )}
+            {tagsError && <p className="ai-error">{tagsError}</p>}
+            {tagsNotice && <p className="ai-notice">{tagsNotice}</p>}
+          </div>
+        )}
 
         <div className="field">
           <span className="field-label">Когнитивное искажение</span>
