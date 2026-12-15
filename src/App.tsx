@@ -152,8 +152,22 @@ export default function App() {
               onOpen={(e) => openEntry(e, 'list')}
               onDelete={handleDelete}
             />
-            <button type="button" className="fab" onClick={openNew}>
-              ＋ Записать мысль
+            <button
+              type="button"
+              className="fab"
+              onClick={openNew}
+              aria-label="Записать мысль"
+              title="Записать мысль"
+            >
+              <svg className="fab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path
+                  d="M12 5v14M5 12h14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+              </svg>
             </button>
           </>
         ) : screen === 'new' ? (

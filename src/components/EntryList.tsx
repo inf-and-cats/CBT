@@ -15,7 +15,9 @@ export default function EntryList({ entries, onOpen, onDelete }: Props) {
     return (
       <div className="empty">
         <p className="empty-title">Пока нет мыслей</p>
-        <p className="muted">Нажми «＋ Записать мысль», чтобы сделать первую запись.</p>
+        <p className="muted">
+          Нажми круглую кнопку «＋» в правом нижнем углу, чтобы сделать первую запись.
+        </p>
       </div>
     );
   }
