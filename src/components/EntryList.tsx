@@ -1,6 +1,7 @@
 import { distortionDef, emotionDef } from '../constants';
 import { formatDateTime } from '../lib/format';
 import type { Entry } from '../types';
+import BodyTags from './BodyTags';
 
 interface Props {
   entries: Entry[];
@@ -83,11 +84,7 @@ export default function EntryList({ entries, onOpen, onDelete }: Props) {
               </p>
             )}
 
-            {e.body && e.body.length > 0 && (
-              <p className="entry-meta">
-                <span className="meta-key">Тело:</span> {e.body.join(', ')}
-              </p>
-            )}
+            <BodyTags items={e.body ?? []} />
 
             {e.distortions && e.distortions.length > 0 && (
               <div className="entry-distortions">

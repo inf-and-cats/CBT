@@ -3,6 +3,7 @@ import { emotionDef, intensityScaleFor } from '../constants';
 import { formatDateTime } from '../lib/format';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, Entry } from '../types';
+import BodyTags from './BodyTags';
 import DistortionPicker from './DistortionPicker';
 import IntensityScale from './IntensityScale';
 import TextPolish from './TextPolish';
@@ -100,11 +101,7 @@ export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }
           </p>
         )}
 
-        {entry.body && entry.body.length > 0 && (
-          <p className="entry-meta">
-            <span className="meta-key">Тело:</span> {entry.body.join(', ')}
-          </p>
-        )}
+        <BodyTags items={entry.body ?? []} />
 
         <p className="entry-meta">
           <span className="meta-key">Интенсивность:</span> {entry.intensity}/10
