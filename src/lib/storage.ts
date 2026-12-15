@@ -172,37 +172,144 @@ export async function saveSettings(settings: Settings): Promise<void> {
   await driver().set(SETTINGS_KEY, JSON.stringify(settings));
 }
 
-/** API-ключ DeepSeek: по возможности в SecureStorage, иначе в основном хранилище. */
+/** Таймаут на callback-вызовы Telegram: зависший клиент не должен «вешать» сохранение. */
+const TELEGRAM_IO_TIMEOUT_MS = 5000;
+
+/** Превращает callback-API Telegram в Promise с таймаутом. */
+function withTimeout<T>(run: (done: (err: unknown, value?: T) => void) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (err: unknown, value?: T) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(value as T);
+    };
+    timer = setTimeout(() => finish('timeout'), TELEGRAM_IO_TIMEOUT_MS);
+    try {
+      run(finish);
+    } catch (e) {
+      finish(e);
+    }
+  });
+}
+
+/** Короткое описание ошибки для показа пользователю. */
+function describeError(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === 'string') return e;
+  try {
+    return JSON.stringify(e);
+  } catch {
+    return String(e);
+  }
+}
+
+function readLocal(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function removeLocal(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * API-ключ DeepSeek. Сохраняем в максимально надёжное доступное хранилище:
+ *   1) SecureStorage — защищённое, только в мобильном Telegram (iOS/Android);
+ *   2) CloudStorage — облако Telegram (per-user);
+ *   3) localStorage — резерв (в обычном браузере стабилен; в WebView десктопа может очищаться).
+ * Если запись прошла хотя бы в одно хранилище — считаем успехом; иначе пробрасываем причину.
+ */
 export const apiKeyStore = {
   async get(): Promise<string> {
     const tg = getTelegram();
+
     if (isTelegramContext() && tg?.SecureStorage) {
-      return new Promise((resolve) => {
-        tg.SecureStorage!.getItem(APIKEY_KEY, (err, value) => resolve(err ? '' : value ?? ''));
-      });
+      try {
+        const value = await withTimeout<string>((done) =>
+          tg.SecureStorage!.getItem(APIKEY_KEY, (err, v) => done(err, v)),
+        );
+        if (value) return value;
+      } catch {
+        /* пробуем следующее хранилище */
+      }
     }
-    return (await driver().get(APIKEY_KEY)) ?? '';
+
+    if (isTelegramContext() && tg?.CloudStorage) {
+      try {
+        const value = await withTimeout<string>((done) =>
+          tg.CloudStorage!.getItem(APIKEY_KEY, (err, v) => done(err, v)),
+        );
+        if (value) return value;
+      } catch {
+        /* пробуем следующее хранилище */
+      }
+    }
+
+    return readLocal(APIKEY_KEY);
   },
 
   async set(value: string): Promise<void> {
     const tg = getTelegram();
+    const errors: string[] = [];
+
     if (isTelegramContext() && tg?.SecureStorage) {
-      await new Promise<void>((resolve, reject) => {
-        tg.SecureStorage!.setItem(APIKEY_KEY, value, (err) => (err ? reject(err) : resolve()));
-      });
-      return;
+      try {
+        await withTimeout<void>((done) => tg.SecureStorage!.setItem(APIKEY_KEY, value, (err) => done(err)));
+        return;
+      } catch (e) {
+        errors.push(`SecureStorage: ${describeError(e)}`);
+      }
     }
-    await driver().set(APIKEY_KEY, value);
+
+    if (isTelegramContext() && tg?.CloudStorage) {
+      try {
+        await withTimeout<void>((done) => tg.CloudStorage!.setItem(APIKEY_KEY, value, (err) => done(err)));
+        return;
+      } catch (e) {
+        errors.push(`CloudStorage: ${describeError(e)}`);
+      }
+    }
+
+    try {
+      localStorage.setItem(APIKEY_KEY, value);
+      return;
+    } catch (e) {
+      errors.push(`localStorage: ${describeError(e)}`);
+    }
+
+    throw new Error(errors.join('; '));
   },
 
   async remove(): Promise<void> {
     const tg = getTelegram();
+
     if (isTelegramContext() && tg?.SecureStorage) {
-      await new Promise<void>((resolve) => {
-        tg.SecureStorage!.removeItem(APIKEY_KEY, () => resolve());
-      });
-      return;
+      try {
+        await withTimeout<void>((done) => tg.SecureStorage!.removeItem(APIKEY_KEY, (err) => done(err)));
+      } catch {
+        /* ignore */
+      }
     }
-    await driver().remove(APIKEY_KEY);
+
+    if (isTelegramContext() && tg?.CloudStorage) {
+      try {
+        await withTimeout<void>((done) => tg.CloudStorage!.removeItem(APIKEY_KEY, (err) => done(err)));
+      } catch {
+        /* ignore */
+      }
+    }
+
+    removeLocal(APIKEY_KEY);
   },
 };

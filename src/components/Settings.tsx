@@ -52,8 +52,13 @@ export default function Settings({
       setSavedNote(true);
       haptic('success');
       setTimeout(() => setSavedNote(false), 1600);
-    } catch {
-      setErrorNote('Не удалось сохранить ключ: хранилище недоступно. Попробуйте ещё раз.');
+    } catch (e) {
+      console.error('Не удалось сохранить API-ключ:', e);
+      const detail = e instanceof Error ? e.message : String(e);
+      setErrorNote(
+        'Не удалось сохранить ключ: хранилище недоступно.' +
+          (detail ? ` Причина: ${detail}` : ' Попробуйте ещё раз.'),
+      );
       haptic('impact');
     } finally {
       setSaving(false);
