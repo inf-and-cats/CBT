@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import Analytics from './components/Analytics';
 import EntryDetail from './components/EntryDetail';
 import EntryForm from './components/EntryForm';
 import EntryList from './components/EntryList';
 import SettingsView from './components/Settings';
+import TabBar, { type TabId } from './components/TabBar';
 import { haptic } from './lib/telegram';
 import {
   apiKeyStore,
@@ -16,7 +18,20 @@ import {
 import type { Entry, Settings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 
-type Screen = 'list' | 'new' | 'detail' | 'settings';
+type Screen = 'list' | 'new' | 'detail' | 'analytics' | 'settings';
+
+const TITLES: Record<Screen, string> = {
+  list: 'Дневник мыслей',
+  new: 'Новая мысль',
+  detail: 'Проработка',
+  analytics: 'Аналитика',
+  settings: 'Настройки',
+};
+
+/** Верхнеуровневые экраны — с нижней навигацией; остальные открываются внутри и имеют кнопку «назад». */
+function isTopScreen(screen: Screen): screen is TabId {
+  return screen === 'list' || screen === 'analytics' || screen === 'settings';
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('list');
@@ -81,38 +96,34 @@ export default function App() {
     else await apiKeyStore.remove();
   };
 
+  const changeTab = (tab: TabId) => {
+    if (tab === screen) return;
+    haptic('selection');
+    setActiveEntry(null);
+    setScreen(tab);
+  };
+
   return (
-    <div className="app">
+    <div
+      className={
+        'app' + (isTopScreen(screen) ? ' has-tabbar' : '') + (screen === 'list' ? ' has-fab' : '')
+      }
+    >
       <header className="header">
-        {screen === 'list' ? (
-          <>
-            <span className="header-spacer" />
-            <h1 className="header-title">Дневник мыслей</h1>
-            <button
-              type="button"
-              className="header-btn"
-              aria-label="Настройки"
-              onClick={() => setScreen('settings')}
-            >
-              ⚙︎
-            </button>
-          </>
+        {isTopScreen(screen) ? (
+          <span className="header-spacer" />
         ) : (
-          <>
-            <button
-              type="button"
-              className="header-btn"
-              aria-label="Назад"
-              onClick={backToList}
-            >
-              ←
-            </button>
-            <h1 className="header-title">
-              {screen === 'new' ? 'Новая мысль' : screen === 'detail' ? 'Проработка' : 'Настройки'}
-            </h1>
-            <span className="header-spacer" />
-          </>
+          <button
+            type="button"
+            className="header-btn"
+            aria-label="Назад"
+            onClick={backToList}
+          >
+            ←
+          </button>
         )}
+        <h1 className="header-title">{TITLES[screen]}</h1>
+        <span className="header-spacer" />
       </header>
 
       <main className="screen">
@@ -140,6 +151,8 @@ export default function App() {
             onSave={handleSaveEntry}
             onBack={backToList}
           />
+        ) : screen === 'analytics' ? (
+          <Analytics entries={entries} />
         ) : (
           <SettingsView
             settings={settings}
@@ -150,6 +163,8 @@ export default function App() {
           />
         )}
       </main>
+
+      {isTopScreen(screen) && <TabBar active={screen} onChange={changeTab} />}
     </div>
   );
 }

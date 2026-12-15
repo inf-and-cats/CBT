@@ -869,3 +869,335 @@ body {
   margin-top: 0;
   align-self: stretch;
 }
+
+/* ---------- Нижняя навигация ---------- */
+:root {
+  --tabbar-h: 58px;
+}
+
+/* Отступ под фиксированную панель вкладок; с FAB — ещё и под кнопку. */
+.app.has-tabbar {
+  padding-bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
+}
+
+.app.has-tabbar.has-fab {
+  padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom));
+}
+
+/* FAB живёт на экране записей, поэтому всегда над панелью вкладок. */
+.fab {
+  bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tabbar-item {
+  height: var(--tabbar-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: var(--hint);
+  font-size: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabbar-item.is-active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tabbar-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ---------- Аналитика ---------- */
+.analytics {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.analytics-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+}
+
+.analytics-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.analytics-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.period-switch {
+  display: flex;
+  gap: 6px;
+}
+
+.period-chip {
+  flex: 1;
+  padding: 8px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.period-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Календарь-теплокарта */
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.calendar-nav {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.calendar-nav:active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.calendar-weekdays {
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--hint);
+  text-align: center;
+}
+
+.calendar-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.calendar-cell.is-outside {
+  opacity: 0.35;
+}
+
+.calendar-cell.has-data {
+  font-weight: 600;
+}
+
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--hint);
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+/* Тренд настроения: столбики расходятся от нулевой черты */
+.trend {
+  margin-top: 10px;
+}
+
+.trend-chart {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  height: 92px;
+}
+
+.trend-chart::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--border);
+}
+
+.trend-col {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trend-half {
+  flex: 1;
+  display: flex;
+}
+
+.trend-half-pos {
+  align-items: flex-end;
+}
+
+.trend-half-neg {
+  align-items: flex-start;
+}
+
+.trend-bar {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 3px;
+}
+
+.trend-bar-pos {
+  background: var(--accent);
+}
+
+/* Функциональный сигнал «мрачнее», как в AI-ошибках, не часть бренд-палитры. */
+.trend-bar-neg {
+  background: #c0392b;
+}
+
+.trend-labels {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--hint);
+  text-align: center;
+}
+
+/* Эмоции за период */
+.emo-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emo-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 42%) 1fr 24px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.emo-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emo-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.emo-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.emo-count {
+  text-align: right;
+  color: var(--hint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Проработка мыслей */
+.progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.progress-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.progress-count {
+  color: var(--hint);
+  font-size: 12px;
+}
+
+.progress-value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-arrow {
+  color: var(--hint);
+}
