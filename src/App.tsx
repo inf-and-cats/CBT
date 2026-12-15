@@ -10,6 +10,9 @@ import { haptic } from './lib/telegram';
 import {
   apiKeyStore,
   deleteEntry,
+  hasSecureStorage,
+  isKeyStorageReliable,
+  keyStorageBackendLabel,
   listEntries,
   loadSettings,
   saveEntry,
@@ -199,6 +202,9 @@ export default function App() {
             settings={settings}
             apiKey={apiKey}
             storageLabel={storageBackendLabel()}
+            keyStorageLabel={keyStorageBackendLabel()}
+            secureStorageAvailable={hasSecureStorage()}
+            keyStorageReliable={isKeyStorageReliable()}
             onChangeSettings={changeSettings}
             onChangeApiKey={changeApiKey}
           />

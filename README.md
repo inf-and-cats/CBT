@@ -58,6 +58,8 @@ Vite + React + TypeScript, без тяжёлых UI-библиотек. Цвет
 
 - **Внутри Telegram**: записи и настройки — в `Telegram.WebApp.CloudStorage` (облако, per-user),
   API-ключ — в `SecureStorage` (если доступен), иначе в облаке/устройстве.
+  `SecureStorage` есть только в мобильном Telegram (iOS/Android); в десктопном клиенте ключ
+  уходит в `CloudStorage` или локальное хранилище WebView (которое клиент может очищать при выходе).
 - **В обычном браузере**: `localStorage` (демо-режим).
 - Ключи: `cbt_entry_<id>`, `cbt_settings`, `cbt_apikey`.
 

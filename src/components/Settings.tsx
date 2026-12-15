@@ -6,19 +6,27 @@ interface Props {
   settings: SettingsType;
   apiKey: string;
   storageLabel: string;
+  keyStorageLabel: string;
+  secureStorageAvailable: boolean;
+  keyStorageReliable: boolean;
   onChangeSettings: (s: SettingsType) => void;
-  onChangeApiKey: (key: string) => void;
+  onChangeApiKey: (key: string) => Promise<void>;
 }
 
 export default function Settings({
   settings,
   apiKey,
   storageLabel,
+  keyStorageLabel,
+  secureStorageAvailable,
+  keyStorageReliable,
   onChangeSettings,
   onChangeApiKey,
 }: Props) {
   const [keyInput, setKeyInput] = useState(apiKey);
   const [savedNote, setSavedNote] = useState(false);
+  const [errorNote, setErrorNote] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setKeyInput(apiKey);
@@ -33,17 +41,37 @@ export default function Settings({
     onChangeSettings({ ...settings, defaultDepth: depth });
   };
 
-  const saveKey = () => {
-    onChangeApiKey(keyInput.trim());
-    setSavedNote(true);
-    haptic('success');
-    setTimeout(() => setSavedNote(false), 1600);
+  const saveKey = async () => {
+    const key = keyInput.trim();
+    if (!key || saving) return;
+    setSaving(true);
+    setErrorNote('');
+    setSavedNote(false);
+    try {
+      await onChangeApiKey(key);
+      setSavedNote(true);
+      haptic('success');
+      setTimeout(() => setSavedNote(false), 1600);
+    } catch {
+      setErrorNote('Не удалось сохранить ключ: хранилище недоступно. Попробуйте ещё раз.');
+      haptic('impact');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const clearKey = () => {
+  const clearKey = async () => {
+    const prev = keyInput;
     setKeyInput('');
-    onChangeApiKey('');
-    haptic('selection');
+    setErrorNote('');
+    setSavedNote(false);
+    try {
+      await onChangeApiKey('');
+      haptic('selection');
+    } catch {
+      setKeyInput(prev);
+      setErrorNote('Не удалось удалить ключ. Попробуйте ещё раз.');
+    }
   };
 
   return (
@@ -84,9 +112,9 @@ export default function Settings({
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={saveKey}
-                disabled={!keyInput.trim()}
+                disabled={!keyInput.trim() || saving}
               >
-                Сохранить ключ
+                {saving ? 'Сохранение…' : 'Сохранить ключ'}
               </button>
               {apiKey && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={clearKey}>
@@ -95,7 +123,20 @@ export default function Settings({
               )}
             </div>
             {savedNote && <p className="ok-note">Ключ сохранён ✓</p>}
-            {apiKey && !savedNote && <p className="muted small">Ключ уже сохранён.</p>}
+            {apiKey && !savedNote && !errorNote && (
+              <p className="muted small">Ключ уже сохранён.</p>
+            )}
+            {errorNote && <p className="ai-error">{errorNote}</p>}
+            <p className="ai-notice">Где хранится ключ: {keyStorageLabel}.</p>
+            {!secureStorageAvailable && (
+              <p className="ai-notice">
+                SecureStorage доступен только в мобильном Telegram (iOS/Android) — в десктопном
+                клиенте его нет, поэтому здесь ключ хранится в обычном хранилище
+                {keyStorageReliable
+                  ? '.'
+                  : '. Облачное хранилище недоступно, а локальное хранилище WebView может очищаться при выходе из приложения — тогда ключ придётся вводить заново.'}
+              </p>
+            )}
           </div>
         )}
       </section>

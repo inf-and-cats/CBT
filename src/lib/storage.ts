@@ -85,6 +85,39 @@ export function storageBackendLabel(): string {
   return 'Локально в браузере (демо-режим)';
 }
 
+/**
+ * Доступно ли защищённое хранилище (SecureStorage).
+ * Telegram предоставляет его только в мобильных клиентах (iOS/Android);
+ * в десктопном клиенте и веб-версии его нет.
+ */
+export function hasSecureStorage(): boolean {
+  const tg = getTelegram();
+  return isTelegramContext() && !!tg?.SecureStorage;
+}
+
+/** Человекочитаемое описание хранилища, в котором лежит API-ключ (для настроек). */
+export function keyStorageBackendLabel(): string {
+  const tg = getTelegram();
+  if (isTelegramContext() && tg?.SecureStorage) return 'SecureStorage (защищённое, на этом устройстве)';
+  if (isTelegramContext() && tg?.CloudStorage) return 'Telegram Cloud Storage (облако)';
+  if (isTelegramContext()) return 'локальное хранилище WebView';
+  return 'localStorage браузера (демо-режим)';
+}
+
+/**
+ * Переживает ли API-ключ перезапуск приложения на этом устройстве.
+ * Внутри десктопного Telegram без SecureStorage/CloudStorage ключ попадает в localStorage
+ * WebView, который клиент может очищать при выходе из Mini App.
+ */
+export function isKeyStorageReliable(): boolean {
+  const tg = getTelegram();
+  if (isTelegramContext()) {
+    return !!(tg?.SecureStorage || tg?.CloudStorage);
+  }
+  // В обычном браузере localStorage достаточно стабилен (кроме приватного режима).
+  return true;
+}
+
 /** Запись в том виде, как она лежит в хранилище: могла быть сохранена до мультивыбора эмоций. */
 type StoredEntry = Omit<Entry, 'emotions'> & { emotions?: EmotionId[] };
 
