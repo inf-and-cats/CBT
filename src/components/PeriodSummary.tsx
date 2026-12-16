@@ -18,7 +18,7 @@ interface Props {
 const MAX_AI_ENTRIES = 30;
 
 /**
- * «Итог периода»: явное AI-действие — короткий поддерживающий текст по записям периода.
+ * «Итог периода»: явное AI-действие — подробный поддерживающий текст по записям периода.
  * Ничего не отправляется, пока пользователь не нажмёт кнопку.
  */
 export default function PeriodSummary({ entries, periodLabel, aiEnabled, apiKey }: Props) {
@@ -49,6 +49,9 @@ export default function PeriodSummary({ entries, periodLabel, aiEnabled, apiKey 
         emotions: emotionLabels(entryEmotionIds(e)),
         intensity: e.intensity,
         thought: e.thought,
+        situation: e.situation,
+        body: e.body?.length ? e.body.join(', ') : undefined,
+        tags: e.tags,
         distortions: e.distortions?.length
           ? e.distortions.map((d) => distortionDef(d).label).join(', ')
           : undefined,
@@ -75,8 +78,9 @@ export default function PeriodSummary({ entries, periodLabel, aiEnabled, apiKey 
     <section className="analytics-card ai-summary">
       <h2 className="analytics-title">Итог периода</h2>
       <p className="analytics-note">
-        AI соберёт короткий поддерживающий итог по записям за выбранный период. Запрос уходит в
-        DeepSeek только по нажатию кнопки.
+        AI соберёт подробный поддерживающий итог по записям за выбранный период: повторяющиеся
+        ситуации, эмоции, искажения, динамику проработки и то, на что можно обратить внимание.
+        Запрос уходит в DeepSeek только по нажатию кнопки.
       </p>
 
       {entries.length === 0 ? (

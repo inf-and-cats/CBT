@@ -38,7 +38,7 @@ function buildUserPrompt(ctx: AiHintContext): string {
       `${base}\n\n` +
       `Задача: предложи 2-3 наиболее вероятных когнитивных искажения. ` +
       `Выбирай строго из списка и пиши название точно как в нём:\n${labels}.\n` +
-      `Формат: «Название — короткое пояснение до 10 слов» с новой строки. Максимум 3 пункта.`
+      `Формат: «Название – короткое пояснение до 10 слов» с новой строки. Максимум 3 пункта.`
     );
   }
 
@@ -55,6 +55,14 @@ function cleanLine(line: string): string {
     .replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '')
     .replace(/^["«]|["»]$/g, '')
     .trim();
+}
+
+/**
+ * В AI-отчётах и подсказках используем среднее тире «–» вместо длинного «—»
+ * (и типографского «―»): текст выглядит спокойнее и единообразнее.
+ */
+export function toEnDash(text: string): string {
+  return text.replace(/[\u2014\u2015]/g, '–');
 }
 
 function matchDistortion(text: string): DistortionId | undefined {
@@ -101,9 +109,10 @@ async function callDeepSeek(
   messages: { role: 'system' | 'user'; content: string }[],
   temperature: number,
   maxTokens: number,
+  timeoutMs = 20000,
 ): Promise<string> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(ENDPOINT, {
       method: 'POST',
@@ -150,7 +159,7 @@ export async function getAiHints(apiKey: string, ctx: AiHintContext): Promise<Ai
 
   const chips: AiChip[] = [];
   for (const rawLine of content.split('\n')) {
-    const text = cleanLine(rawLine);
+    const text = toEnDash(cleanLine(rawLine));
     if (!text) continue;
     const chip: AiChip = { text };
     if (ctx.step === 'distortion') {
@@ -277,7 +286,7 @@ function buildQueueOrderPrompt(items: AiQueueItem[]): string {
     lines.join('\n') +
     '\n\nЗадача: предложи порядок, в котором эти записи лучше проработать — от важного к менее важному. ' +
     'Учитывай интенсивность и повторяющиеся темы/эмоции; более давние записи при прочих равных — раньше.\n' +
-    `Формат: каждая строка «номер — короткое пояснение до 8 слов», строго номера из списка 1–${items.length}, без повторов. ` +
+    `Формат: каждая строка «номер – короткое пояснение до 8 слов», строго номера из списка 1–${items.length}, без повторов. ` +
     `Всего строк: ${items.length}.`
   );
 }
@@ -299,7 +308,7 @@ export function parseQueueOrder(raw: string, ids: string[]): AiQueueOrder {
     if (used.has(id)) continue;
     used.add(id);
     order.push(id);
-    const why = cleanLine(m[2] ?? '');
+    const why = toEnDash(cleanLine(m[2] ?? ''));
     if (why) reasons[id] = why.length > 80 ? `${why.slice(0, 79).trimEnd()}…` : why;
   }
   // Пункты, которые AI не упомянул, идут следом в исходном порядке.
@@ -328,6 +337,12 @@ export interface AiSummaryEntry {
   emotions: string;
   intensity: number;
   thought: string;
+  /** Ситуация / контекст (опционально) */
+  situation?: string;
+  /** Телесные ощущения через запятую (подписи) */
+  body?: string;
+  /** Темы записи (AI-теги), если размечены */
+  tags?: string[];
   distortions?: string;
   rationalResponse?: string;
   reRatedIntensity?: number;
@@ -344,8 +359,9 @@ export interface AiSummaryContext {
 
 const SUMMARY_SYSTEM_PROMPT =
   'Ты — деликатный помощник по когнитивно-поведенческой терапии (КПТ). Ты не ставишь диагнозы, не осуждаешь ' +
-  'и не даёшь медицинских рекомендаций. Отвечай коротким связным текстом на русском, без списков, заголовков ' +
-  'и вступлений.';
+  'и не даёшь медицинских рекомендаций. Пиши на русском подробно и по делу: связным текстом из нескольких ' +
+  'абзацев, без списков, заголовков, нумерации, вступлений и общих фраз. ' +
+  'Не используй длинное тире, вместо него ставь среднее тире «–».';
 
 function clip(s: string, max: number): string {
   const t = s.replace(/\s+/g, ' ').trim();
@@ -354,9 +370,12 @@ function clip(s: string, max: number): string {
 
 function buildSummaryPrompt(ctx: AiSummaryContext): string {
   const lines = ctx.entries.map((e, i) => {
-    let line = `${i + 1}. ${e.date} · ${e.emotions || 'эмоции не указаны'} · ${e.intensity}/10: «${clip(e.thought, 200)}»`;
+    let line = `${i + 1}. ${e.date} · ${e.emotions || 'эмоции не указаны'} · ${e.intensity}/10: «${clip(e.thought, 400)}»`;
+    if (e.situation) line += ` | ситуация: «${clip(e.situation, 220)}»`;
+    if (e.body) line += ` | тело: ${clip(e.body, 160)}`;
+    if (e.tags?.length) line += ` | темы: ${e.tags.join(', ')}`;
     if (e.distortions) line += ` | искажения: ${e.distortions}`;
-    if (e.rationalResponse) line += ` | рациональный ответ: «${clip(e.rationalResponse, 160)}»`;
+    if (e.rationalResponse) line += ` | рациональный ответ: «${clip(e.rationalResponse, 320)}»`;
     if (e.reRatedIntensity !== undefined) line += ` | после: ${e.reRatedIntensity}/10`;
     if (e.beliefBefore !== undefined && e.beliefAfter !== undefined) {
       line += ` | вера в мысль: ${e.beliefBefore}% → ${e.beliefAfter}%`;
@@ -367,14 +386,25 @@ function buildSummaryPrompt(ctx: AiSummaryContext): string {
   return (
     `Период: ${ctx.periodLabel}. Записей: ${ctx.entries.length}, проработано: ${ctx.worked}.${tone}\n\n` +
     `Записи:\n${lines.join('\n')}\n\n` +
-    'Задача: напиши поддерживающий итог периода для самого автора записей — 3–5 коротких предложений. ' +
-    'Что повторяется (ситуации, эмоции, темы), что уже получается в проработке, на что можно бережно обратить внимание. ' +
-    'Обращайся на «ты», без оценок, морализаторства, списков и заголовков. ' +
-    'Опирайся только на текст записей, не выдумывай факты.'
+    'Задача: напиши подробный поддерживающий итог периода для самого автора записей. ' +
+    'Объём: 4–6 абзацев, примерно 1500–2500 знаков. Не сокращай мысли до общих фраз: разбирай конкретику ' +
+    'из записей, называй повторяющиеся ситуации, эмоции, темы и искажения, приводи короткие примеры из мыслей. ' +
+    'В итоге обязательно отрази: ' +
+    '1) какие ситуации и темы повторяются и как они связаны с эмоциями; ' +
+    '2) какие эмоции встречаются чаще всего, насколько они интенсивны и как меняются от записи к записи; ' +
+    '3) какие когнитивные искажения повторяются и в каких именно мыслях они видны; ' +
+    '4) что уже получается в проработке: какие рациональные ответы выглядят убедительно, где снизились ' +
+    'интенсивность и вера в мысль, какая динамика видна по оценкам «до → после»; ' +
+    '5) что пока остаётся трудным и на что можно бережно обратить внимание дальше, с 1–2 конкретными ' +
+    'мягкими предложениями, опираясь на сами записи. ' +
+    'Пиши связными абзацами, без маркированных списков, нумерации и заголовков. ' +
+    'Обращайся на «ты», без оценок, ярлыков и морализаторства. ' +
+    'Опирайся только на текст записей, не выдумывай факты и даты. ' +
+    'Не используй длинное тире, вместо него ставь среднее тире «–».'
   );
 }
 
-/** «Итог периода»: короткий поддерживающий текст по записям. Запрос уходит только по явному нажатию. */
+/** «Итог периода»: подробный поддерживающий текст по записям. Запрос уходит только по явному нажатию. */
 export async function periodSummary(apiKey: string, ctx: AiSummaryContext): Promise<string> {
   const content = await callDeepSeek(
     apiKey,
@@ -383,9 +413,11 @@ export async function periodSummary(apiKey: string, ctx: AiSummaryContext): Prom
       { role: 'user', content: buildSummaryPrompt(ctx) },
     ],
     0.5,
-    450,
+    1600,
+    // Подробный итог генерируется дольше обычных подсказок.
+    60000,
   );
-  const text = cleanPolished(content);
+  const text = toEnDash(cleanPolished(content));
   if (!text) {
     throw new Error('Не получилось разобрать ответ. Попробуйте ещё раз.');
   }
