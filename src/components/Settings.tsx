@@ -1,27 +1,32 @@
 import { useEffect, useState } from 'react';
+import { downloadFile, exportCsv, exportDateStamp, exportJson } from '../lib/export';
 import { haptic } from '../lib/telegram';
-import type { Depth, Settings as SettingsType } from '../types';
+import type { Depth, Entry, Settings as SettingsType } from '../types';
 
 interface Props {
   settings: SettingsType;
   apiKey: string;
+  entries: Entry[];
   storageLabel: string;
   keyStorageLabel: string;
   secureStorageAvailable: boolean;
   keyStorageReliable: boolean;
   onChangeSettings: (s: SettingsType) => void;
   onChangeApiKey: (key: string) => Promise<void>;
+  onShowOnboarding: () => void;
 }
 
 export default function Settings({
   settings,
   apiKey,
+  entries,
   storageLabel,
   keyStorageLabel,
   secureStorageAvailable,
   keyStorageReliable,
   onChangeSettings,
   onChangeApiKey,
+  onShowOnboarding,
 }: Props) {
   const [keyInput, setKeyInput] = useState(apiKey);
   const [savedNote, setSavedNote] = useState(false);
@@ -84,6 +89,16 @@ export default function Settings({
     }
   };
 
+  const exportAs = (format: 'json' | 'csv') => {
+    const stamp = exportDateStamp();
+    if (format === 'json') {
+      downloadFile(`cbt-diary-${stamp}.json`, exportJson(entries), 'application/json');
+    } else {
+      downloadFile(`cbt-diary-${stamp}.csv`, exportCsv(entries), 'text/csv');
+    }
+    haptic('success');
+  };
+
   return (
     <div className="settings">
       <section className="settings-group">
@@ -139,13 +154,16 @@ export default function Settings({
             {errorNote && <p className="ai-error">{errorNote}</p>}
             <p className="ai-notice">Где хранится ключ: {keyStorageLabel}.</p>
             {!secureStorageAvailable && (
-              <p className="ai-notice">
-                SecureStorage доступен только в мобильном Telegram (iOS/Android) — в десктопном
-                клиенте его нет, поэтому здесь ключ хранится в обычном хранилище
-                {keyStorageReliable
-                  ? '.'
-                  : '. Облачное хранилище недоступно, а локальное хранилище WebView может очищаться при выходе из приложения — тогда ключ придётся вводить заново.'}
-              </p>
+              <details className="settings-details">
+                <summary>Почему ключ хранится не в SecureStorage?</summary>
+                <p className="ai-notice">
+                  SecureStorage доступен только в мобильном Telegram (iOS/Android) — в десктопном
+                  клиенте его нет, поэтому здесь ключ хранится в обычном хранилище
+                  {keyStorageReliable
+                    ? '.'
+                    : '. Облачное хранилище недоступно, а локальное хранилище WebView может очищаться при выходе из приложения — тогда ключ придётся вводить заново.'}
+                </p>
+              </details>
             )}
           </div>
         )}
@@ -198,6 +216,36 @@ export default function Settings({
       <section className="settings-group">
         <h2 className="settings-title">Хранение</h2>
         <p className="muted">{storageLabel}</p>
+        <p className="muted small">Записей в дневнике: {entries.length}</p>
+        <div className="key-actions">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => exportAs('json')}
+            disabled={entries.length === 0}
+          >
+            Экспорт JSON
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => exportAs('csv')}
+            disabled={entries.length === 0}
+          >
+            Экспорт CSV
+          </button>
+        </div>
+        <p className="muted small">
+          Экспорт скачивает файл на устройство — удобно для резервной копии или таблицы.
+        </p>
+      </section>
+
+      <section className="settings-group">
+        <h2 className="settings-title">Помощь</h2>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onShowOnboarding}>
+          Как пользоваться приложением
+        </button>
+        <p className="muted small">Коротко о том, как вести дневник мыслей и прорабатывать их.</p>
       </section>
     </div>
   );

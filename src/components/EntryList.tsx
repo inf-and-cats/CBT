@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { distortionDef, emotionDef } from '../constants';
+import { distortionDef, EMOTIONS, emotionDef } from '../constants';
 import { isWorked } from '../lib/analytics';
+import { filterEntries } from '../lib/filter';
 import { formatDateTime } from '../lib/format';
-import type { Entry } from '../types';
+import type { EmotionId, Entry } from '../types';
 import BodyTags from './BodyTags';
+import Collapsible from './Collapsible';
 import Spoiler from './Spoiler';
 
 interface Props {
@@ -27,6 +29,17 @@ function EntryCard({ entry: e, privacy, onOpen, onDelete }: CardProps) {
   const emotionIds = e.emotions?.length ? e.emotions : e.emotion ? [e.emotion] : [];
   const worked = isWorked(e);
   const toggle = () => setRevealed((v) => !v);
+
+  // «Подробнее» показываем, только если есть что показать — иначе карточка остаётся компактной.
+  const hasDetails = Boolean(
+    e.situation ||
+      (e.body && e.body.length > 0) ||
+      (e.tags && e.tags.length > 0) ||
+      (e.distortions && e.distortions.length > 0) ||
+      e.rationalResponse ||
+      e.reRatedIntensity !== undefined ||
+      e.beliefAfter !== undefined,
+  );
 
   return (
     <article
@@ -88,70 +101,74 @@ function EntryCard({ entry: e, privacy, onOpen, onDelete }: CardProps) {
         {e.thought}
       </Spoiler>
 
-      {e.situation && (
-        <Spoiler
-          as="p"
-          className="entry-meta"
-          privacy={privacy}
-          revealed={revealed}
-          onToggle={toggle}
-        >
-          <span className="meta-key">Ситуация:</span> {e.situation}
-        </Spoiler>
-      )}
-
-      {e.body && e.body.length > 0 && (
-        <Spoiler privacy={privacy} revealed={revealed} onToggle={toggle}>
-          <BodyTags items={e.body} />
-        </Spoiler>
-      )}
-
-      {e.tags && e.tags.length > 0 && (
-        <div className="entry-tags">
-          {e.tags.map((t) => (
-            <span key={t} className="tag-chip">
-              {t}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {e.distortions && e.distortions.length > 0 && (
-        <div className="entry-distortions">
-          {e.distortions.map((d) => (
-            <span key={d} className="distortion-tag">
-              {distortionDef(d).label}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {e.rationalResponse && (
-        <Spoiler
-          as="p"
-          className="entry-rational"
-          privacy={privacy}
-          revealed={revealed}
-          onToggle={toggle}
-        >
-          <span className="meta-key">Рациональный ответ:</span> {e.rationalResponse}
-        </Spoiler>
-      )}
-
-      {(e.reRatedIntensity !== undefined || e.beliefAfter !== undefined) && (
-        <p className="entry-meta">
-          {e.reRatedIntensity !== undefined && (
-            <span>
-              После: {e.intensity} → <strong>{e.reRatedIntensity}</strong>/10
-            </span>
+      {hasDetails && (
+        <Collapsible title="Подробнее" className="entry-more" stopPropagation>
+          {e.situation && (
+            <Spoiler
+              as="p"
+              className="entry-meta"
+              privacy={privacy}
+              revealed={revealed}
+              onToggle={toggle}
+            >
+              <span className="meta-key">Ситуация:</span> {e.situation}
+            </Spoiler>
           )}
-          {e.beliefBefore !== undefined && e.beliefAfter !== undefined && (
-            <span>
-              {' '}
-              · вера в мысль {e.beliefBefore}% → <strong>{e.beliefAfter}%</strong>
-            </span>
+
+          {e.body && e.body.length > 0 && (
+            <Spoiler privacy={privacy} revealed={revealed} onToggle={toggle}>
+              <BodyTags items={e.body} />
+            </Spoiler>
           )}
-        </p>
+
+          {e.tags && e.tags.length > 0 && (
+            <div className="entry-tags">
+              {e.tags.map((t) => (
+                <span key={t} className="tag-chip">
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {e.distortions && e.distortions.length > 0 && (
+            <div className="entry-distortions">
+              {e.distortions.map((d) => (
+                <span key={d} className="distortion-tag">
+                  {distortionDef(d).label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {e.rationalResponse && (
+            <Spoiler
+              as="p"
+              className="entry-rational"
+              privacy={privacy}
+              revealed={revealed}
+              onToggle={toggle}
+            >
+              <span className="meta-key">Рациональный ответ:</span> {e.rationalResponse}
+            </Spoiler>
+          )}
+
+          {(e.reRatedIntensity !== undefined || e.beliefAfter !== undefined) && (
+            <p className="entry-meta">
+              {e.reRatedIntensity !== undefined && (
+                <span>
+                  После: {e.intensity} → <strong>{e.reRatedIntensity}</strong>/10
+                </span>
+              )}
+              {e.beliefBefore !== undefined && e.beliefAfter !== undefined && (
+                <span>
+                  {' '}
+                  · вера в мысль {e.beliefBefore}% → <strong>{e.beliefAfter}%</strong>
+                </span>
+              )}
+            </p>
+          )}
+        </Collapsible>
       )}
 
       <div className="entry-date">
@@ -163,6 +180,9 @@ function EntryCard({ entry: e, privacy, onOpen, onDelete }: CardProps) {
 }
 
 export default function EntryList({ entries, privacy, onOpen, onDelete }: Props) {
+  const [query, setQuery] = useState('');
+  const [emotionFilter, setEmotionFilter] = useState<EmotionId[]>([]);
+
   if (entries.length === 0) {
     return (
       <div className="empty">
@@ -174,11 +194,86 @@ export default function EntryList({ entries, privacy, onOpen, onDelete }: Props)
     );
   }
 
+  const filtered = filterEntries(entries, query, emotionFilter);
+  const hasFilter = query.trim().length > 0 || emotionFilter.length > 0;
+
+  const toggleEmotion = (id: EmotionId) => {
+    setEmotionFilter((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
   return (
-    <div className="entry-list">
-      {entries.map((e) => (
-        <EntryCard key={e.id} entry={e} privacy={privacy} onOpen={onOpen} onDelete={onDelete} />
-      ))}
+    <div className="list-wrap">
+      <div className="list-controls">
+        <input
+          type="search"
+          className="input"
+          placeholder="Поиск по мыслям, темам, людям…"
+          aria-label="Поиск по записям"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <Collapsible
+          className="list-filter"
+          title={
+            <>
+              Фильтр по эмоциям
+              {emotionFilter.length > 0 && (
+                <span className="muted"> · выбрано {emotionFilter.length}</span>
+              )}
+            </>
+          }
+        >
+          <div className="body-grid">
+            {EMOTIONS.map((e) => {
+              const active = emotionFilter.includes(e.id);
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  className={'body-item' + (active ? ' is-active' : '')}
+                  aria-pressed={active}
+                  onClick={() => toggleEmotion(e.id)}
+                >
+                  <span aria-hidden="true">{e.emoji}</span> {e.label}
+                  {active && (
+                    <span className="emotion-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {emotionFilter.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setEmotionFilter([])}
+            >
+              Сбросить фильтр
+            </button>
+          )}
+        </Collapsible>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="empty">
+          <p className="empty-title">Ничего не найдено</p>
+          <p className="muted">
+            {hasFilter
+              ? 'Попробуй изменить запрос или сбросить фильтр эмоций.'
+              : 'Записей пока нет.'}
+          </p>
+        </div>
+      ) : (
+        <div className="entry-list">
+          {filtered.map((e) => (
+            <EntryCard key={e.id} entry={e} privacy={privacy} onOpen={onOpen} onDelete={onDelete} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

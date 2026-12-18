@@ -5,6 +5,7 @@ import { formatDateTime } from '../lib/format';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, Entry } from '../types';
 import BodyTags from './BodyTags';
+import Collapsible from './Collapsible';
 import DistortionPicker from './DistortionPicker';
 import IntensityScale from './IntensityScale';
 import Spoiler from './Spoiler';
@@ -64,13 +65,10 @@ export default function EntryDetail({
   );
   const [saving, setSaving] = useState(false);
   const [tags, setTags] = useState<string[]>(entry.tags ?? []);
-  const [tagsLoading, setTagsLoading] = useState(false);
-  const [tagsError, setTagsError] = useState<string | null>(null);
-  const [tagsNotice, setTagsNotice] = useState<string | null>(null);
   const [people, setPeople] = useState<string[]>(entry.people ?? []);
-  const [peopleLoading, setPeopleLoading] = useState(false);
-  const [peopleError, setPeopleError] = useState<string | null>(null);
-  const [peopleNotice, setPeopleNotice] = useState<string | null>(null);
+  const [markupLoading, setMarkupLoading] = useState(false);
+  const [markupError, setMarkupError] = useState<string | null>(null);
+  const [markupNotice, setMarkupNotice] = useState<string | null>(null);
   const [peopleInput, setPeopleInput] = useState('');
   const [peopleFocus, setPeopleFocus] = useState(false);
 
@@ -107,52 +105,21 @@ export default function EntryDetail({
 
   const removeTag = (tag: string) => {
     setTags((prev) => prev.filter((t) => t !== tag));
-    setTagsNotice(null);
-  };
-
-  const runTags = async () => {
-    if (!apiKey) {
-      setTagsError('Сначала укажите API-ключ DeepSeek в настройках.');
-      return;
-    }
-    setTagsLoading(true);
-    setTagsError(null);
-    setTagsNotice(null);
-    try {
-      const suggested = await suggestTags(apiKey, {
-        thought: entry.thought,
-        situation: entry.situation,
-        emotions: emotionIds.map((id) => emotionDef(id).label).join(', '),
-      });
-      const known = new Set(tags.map((t) => t.toLowerCase()));
-      const additions = suggested
-        .filter((t) => !known.has(t.toLowerCase()))
-        .slice(0, Math.max(0, MAX_TAGS - tags.length));
-      if (additions.length === 0) {
-        setTagsNotice('Новых тем не нашлось — запись уже размечена.');
-      } else {
-        setTags([...tags, ...additions]);
-        setTagsNotice('Темы добавлены — сохранятся вместе с проработкой.');
-      }
-    } catch (e) {
-      setTagsError(e instanceof Error ? e.message : 'Не удалось определить темы.');
-    } finally {
-      setTagsLoading(false);
-    }
+    setMarkupNotice(null);
   };
 
   const addPerson = (raw: string): boolean => {
     const name = raw.trim().replace(/[.,;]+$/g, '').trim();
     if (!name) return false;
     if (people.length >= MAX_PEOPLE) {
-      setPeopleNotice(`Максимум ${MAX_PEOPLE} человек на запись.`);
+      setMarkupNotice(`Максимум ${MAX_PEOPLE} человек на запись.`);
       return false;
     }
     const key = name.toLowerCase();
     if (people.some((p) => p.toLowerCase() === key)) return false;
     // Если такой человек уже есть в дневнике — берём его форму имени.
     setPeople([...people, canonicalPerson(name)]);
-    setPeopleNotice(null);
+    setMarkupNotice(null);
     return true;
   };
 
@@ -164,47 +131,76 @@ export default function EntryDetail({
 
   const removePerson = (person: string) => {
     setPeople((prev) => prev.filter((p) => p !== person));
-    setPeopleNotice(null);
+    setMarkupNotice(null);
   };
 
-  const runPeople = async () => {
+  /** Единая кнопка «Разметить»: темы и люди запрашиваются параллельно и только по нажатию. */
+  const runMarkup = async () => {
     if (!apiKey) {
-      setPeopleError('Сначала укажите API-ключ DeepSeek в настройках.');
+      setMarkupError('Сначала укажите API-ключ DeepSeek в настройках.');
       return;
     }
-    setPeopleLoading(true);
-    setPeopleError(null);
-    setPeopleNotice(null);
+    setMarkupLoading(true);
+    setMarkupError(null);
+    setMarkupNotice(null);
     try {
-      const suggested = await suggestPeople(apiKey, {
-        thought: entry.thought,
-        situation: entry.situation,
-      });
-      if (suggested.length === 0) {
-        setPeopleNotice('Людей в этой мысли не нашлось.');
-        return;
+      const [tagsRes, peopleRes] = await Promise.allSettled([
+        suggestTags(apiKey, {
+          thought: entry.thought,
+          situation: entry.situation,
+          emotions: emotionIds.map((id) => emotionDef(id).label).join(', '),
+        }),
+        suggestPeople(apiKey, {
+          thought: entry.thought,
+          situation: entry.situation,
+        }),
+      ]);
+
+      let changed = false;
+
+      if (tagsRes.status === 'fulfilled') {
+        const known = new Set(tags.map((t) => t.toLowerCase()));
+        const additions = tagsRes.value
+          .filter((t) => !known.has(t.toLowerCase()))
+          .slice(0, Math.max(0, MAX_TAGS - tags.length));
+        if (additions.length > 0) {
+          setTags([...tags, ...additions]);
+          changed = true;
+        }
       }
-      const known = new Set(people.map((p) => p.toLowerCase()));
-      const free = Math.max(0, MAX_PEOPLE - people.length);
-      const additions: string[] = [];
-      for (const raw of suggested) {
-        if (additions.length >= free) break;
-        const name = canonicalPerson(raw);
-        const key = name.toLowerCase();
-        if (known.has(key)) continue;
-        known.add(key);
-        additions.push(name);
+
+      if (peopleRes.status === 'fulfilled') {
+        const known = new Set(people.map((p) => p.toLowerCase()));
+        const free = Math.max(0, MAX_PEOPLE - people.length);
+        const additions: string[] = [];
+        for (const raw of peopleRes.value) {
+          if (additions.length >= free) break;
+          const name = canonicalPerson(raw);
+          const key = name.toLowerCase();
+          if (known.has(key)) continue;
+          known.add(key);
+          additions.push(name);
+        }
+        if (additions.length > 0) {
+          setPeople([...people, ...additions]);
+          changed = true;
+        }
       }
-      if (additions.length === 0) {
-        setPeopleNotice('Новых людей не нашлось — мысль уже размечена.');
-      } else {
-        setPeople([...people, ...additions]);
-        setPeopleNotice('Люди добавлены — сохранятся вместе с проработкой.');
+
+      if (tagsRes.status === 'rejected' && peopleRes.status === 'rejected') {
+        const reason = tagsRes.reason ?? peopleRes.reason;
+        throw reason instanceof Error ? reason : new Error('Не удалось разметить запись.');
       }
+
+      setMarkupNotice(
+        changed
+          ? 'Разметка добавлена — сохранится вместе с проработкой.'
+          : 'Новых тем и людей не нашлось — запись уже размечена.',
+      );
     } catch (e) {
-      setPeopleError(e instanceof Error ? e.message : 'Не удалось определить людей.');
+      setMarkupError(e instanceof Error ? e.message : 'Не удалось разметить запись.');
     } finally {
-      setPeopleLoading(false);
+      setMarkupLoading(false);
     }
   };
 
@@ -324,50 +320,63 @@ export default function EntryDetail({
       >
         <h2 className="detail-title">🧭 Проработать мысль</h2>
 
-        {(aiEnabled || tags.length > 0) && (
-          <div className="field">
-            <span className="field-label">Темы</span>
-            {tags.length > 0 && (
-              <div className="tag-list">
-                {tags.map((t) => (
-                  <span key={t} className="tag-chip">
-                    {t}
-                    <button
-                      type="button"
-                      className="tag-remove"
-                      aria-label={`Убрать тему ${t}`}
-                      onClick={() => removeTag(t)}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
+        {(aiEnabled || tags.length > 0 || people.length > 0) && (
+          <Collapsible
+            className="detail-markup"
+            title={
+              <>
+                Разметка <span className="muted">(темы и люди)</span>
+              </>
+            }
+            defaultOpen={tags.length > 0 || people.length > 0}
+          >
             {aiEnabled && (
               <div className="tags-ai">
                 <button
                   type="button"
                   className="ai-btn"
-                  onClick={() => void runTags()}
-                  disabled={tagsLoading}
+                  onClick={() => void runMarkup()}
+                  disabled={markupLoading}
                 >
-                  {tagsLoading
-                    ? '✨ Определяю темы…'
-                    : tags.length
-                      ? '✨ Обновить темы'
-                      : '✨ Определить темы'}
+                  {markupLoading
+                    ? '✨ Размечаю…'
+                    : tags.length || people.length
+                      ? '✨ Обновить разметку'
+                      : '✨ Разметить'}
                 </button>
                 <p className="muted small">
-                  AI подберёт 1–3 короткие темы по тексту мысли — разбивка по темам появится в
-                  аналитике.
+                  AI подберёт темы и найдёт людей из мысли — по ним строится аналитика и «Разобрать
+                  мысль».
                 </p>
               </div>
             )}
-            {tagsError && <p className="ai-error">{tagsError}</p>}
-            {tagsNotice && <p className="ai-notice">{tagsNotice}</p>}
-          </div>
-        )}
+            {markupError && <p className="ai-error">{markupError}</p>}
+            {markupNotice && <p className="ai-notice">{markupNotice}</p>}
+
+            <div className="field">
+              <span className="field-label">Темы</span>
+              {tags.length > 0 ? (
+                <div className="tag-list">
+                  {tags.map((t) => (
+                    <span key={t} className="tag-chip">
+                      {t}
+                      <button
+                        type="button"
+                        className="tag-remove"
+                        aria-label={`Убрать тему ${t}`}
+                        onClick={() => removeTag(t)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted small">
+                  Тем пока нет{aiEnabled ? ' — нажми «✨ Разметить».' : '.'}
+                </p>
+              )}
+            </div>
 
         <div className="field">
           <span className="field-label">Люди</span>
@@ -433,29 +442,9 @@ export default function EntryDetail({
               ))}
             </div>
           )}
-          {aiEnabled && (
-            <div className="tags-ai">
-              <button
-                type="button"
-                className="ai-btn"
-                onClick={() => void runPeople()}
-                disabled={peopleLoading}
-              >
-                {peopleLoading
-                  ? '✨ Определяю людей…'
-                  : people.length
-                    ? '✨ Обновить людей'
-                    : '✨ Определить людей'}
-              </button>
-              <p className="muted small">
-                AI найдёт в мысли людей (имена и роли) — по ним «Разобрать мысль» соберёт записи
-                про того же человека.
-              </p>
-            </div>
-          )}
-          {peopleError && <p className="ai-error">{peopleError}</p>}
-          {peopleNotice && <p className="ai-notice">{peopleNotice}</p>}
-        </div>
+          </div>
+          </Collapsible>
+        )}
 
         <div className="field">
           <span className="field-label">Когнитивное искажение</span>

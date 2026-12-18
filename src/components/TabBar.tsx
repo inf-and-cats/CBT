@@ -7,7 +7,7 @@ interface Props {
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'list', label: 'Записи', icon: '📝' },
-  { id: 'work', label: 'Проработать', icon: '🧭' },
+  { id: 'work', label: 'Очередь', icon: '🗂' },
   { id: 'analytics', label: 'Аналитика', icon: '📊' },
   { id: 'settings', label: 'Настройки', icon: '⚙︎' },
 ];

@@ -62,8 +62,6 @@ export default function Analytics({ entries, aiEnabled, apiKey }: Props) {
 
   return (
     <div className="analytics">
-      <MoodCalendar entries={entries} />
-
       <div className="period-switch" role="group" aria-label="Период">
         {PERIODS.map((p) => (
           <button
@@ -77,6 +75,8 @@ export default function Analytics({ entries, aiEnabled, apiKey }: Props) {
           </button>
         ))}
       </div>
+
+      <MoodCalendar entries={entries} period={period} />
 
       <section className="analytics-card">
         <h2 className="analytics-title">Настроение</h2>
@@ -101,7 +101,7 @@ export default function Analytics({ entries, aiEnabled, apiKey }: Props) {
             <TagBreakdown items={topics} />
           ) : (
             <p className="analytics-note">
-              Пока нет тем. Открой запись и нажми «✨ Определить темы» — AI разметит мысли, и здесь
+              Пока нет тем. Открой запись и нажми «✨ Разметить» — AI разметит мысли, и здесь
               появится разбивка по темам.
             </p>
           )}

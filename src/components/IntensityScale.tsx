@@ -33,7 +33,7 @@ export default function IntensityScale({
   distress = true,
 }: Props) {
   const isSuds = min === 0 && max === 10;
-  const color = isSuds && distress ? colorFor(value) : 'var(--accent)';
+  const color = isSuds && distress ? colorFor(value) : 'var(--accent-ink)';
   return (
     <div className="intensity">
       <div className="intensity-head">

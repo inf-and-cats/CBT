@@ -3,6 +3,7 @@ import { BODY_SENSATIONS, emotionLabels, intensityScaleFor } from '../constants'
 import { haptic } from '../lib/telegram';
 import type { DistortionId, EmotionId, Entry, Settings } from '../types';
 import AiHintButton from './AiHintButton';
+import Collapsible from './Collapsible';
 import DistortionPicker from './DistortionPicker';
 import EmotionPicker from './EmotionPicker';
 import IntensityScale from './IntensityScale';
@@ -25,8 +26,6 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
   const [intensity, setIntensity] = useState(5);
   const [situation, setSituation] = useState('');
   const [body, setBody] = useState<string[]>([]);
-  const [showSituation, setShowSituation] = useState(false);
-  const [showBody, setShowBody] = useState(false);
 
   const [deep, setDeep] = useState(settings.defaultDepth === 'full');
   const [distortions, setDistortions] = useState<DistortionId[]>([]);
@@ -138,18 +137,13 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
         />
       </div>
 
-      <button
-        type="button"
-        className="collapse-btn"
-        onClick={() => setShowSituation((v) => !v)}
-        aria-expanded={showSituation}
+      <Collapsible
+        title={
+          <>
+            Ситуация / контекст <span className="muted">(необязательно)</span>
+          </>
+        }
       >
-        <span className="chev" aria-hidden="true">
-          {showSituation ? '▾' : '▸'}
-        </span>{' '}
-        Ситуация / контекст <span className="muted">(необязательно)</span>
-      </button>
-      {showSituation && (
         <div className="field">
           <textarea
             className="textarea"
@@ -159,30 +153,17 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
             value={situation}
             onChange={(e) => setSituation(e.target.value)}
           />
-          {settings.aiEnabled && (
-            <TextPolish
-              value={situation}
-              apiKey={apiKey}
-              fieldLabel="ситуация"
-              onChange={setSituation}
-            />
-          )}
         </div>
-      )}
+      </Collapsible>
 
-      <button
-        type="button"
-        className="collapse-btn"
-        onClick={() => setShowBody((v) => !v)}
-        aria-expanded={showBody}
+      <Collapsible
+        title={
+          <>
+            Телесные ощущения <span className="muted">(необязательно)</span>
+          </>
+        }
       >
-        <span className="chev" aria-hidden="true">
-          {showBody ? '▾' : '▸'}
-        </span>{' '}
-        Телесные ощущения <span className="muted">(необязательно)</span>
-      </button>
-      {showBody &&
-        BODY_SENSATIONS.map((group) => (
+        {BODY_SENSATIONS.map((group) => (
           <div key={group.title} className="body-group">
             <div className="body-group-title">{group.title}</div>
             <div className="body-grid">
@@ -203,6 +184,7 @@ export default function EntryForm({ settings, apiKey, onSave, onCancel }: Props)
             </div>
           </div>
         ))}
+      </Collapsible>
       <button
         type="button"
         className="deep-toggle"

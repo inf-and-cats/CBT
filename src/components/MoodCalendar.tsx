@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { buildMonthGrid, type CalendarCell } from '../lib/analytics';
+import { buildMonthGrid, type CalendarCell, type Granularity } from '../lib/analytics';
 import { formatMonthLabel, formatTone } from '../lib/format';
 import type { Entry } from '../types';
 
 interface Props {
   entries: Entry[];
+  /** Текущий выбранный период аналитики — при его смене календарь возвращается к текущему месяцу. */
+  period?: Granularity;
 }
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -28,11 +30,17 @@ function cellTitle(cell: CalendarCell): string {
 }
 
 /** Календарь-теплокарта: средний тон дня за выбранный месяц. */
-export default function MoodCalendar({ entries }: Props) {
+export default function MoodCalendar({ entries, period }: Props) {
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
+
+  // При смене периода возвращаем календарь к текущему месяцу — чтобы период и месяц были согласованы.
+  useEffect(() => {
+    const now = new Date();
+    setCursor({ year: now.getFullYear(), month: now.getMonth() });
+  }, [period]);
 
   const cells = useMemo(
     () => buildMonthGrid(entries, cursor.year, cursor.month),

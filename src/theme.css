@@ -4,6 +4,7 @@
   --text: var(--tg-theme-text-color, #1b1b1b);
   --hint: var(--tg-theme-hint-color, #8b8b8b);
   --accent: #0f766e;
+  --accent-ink: #0b5c56;
   --accent-text: #ffffff;
   --accent-soft: rgba(15, 118, 110, 0.08);
   --border: rgba(127, 127, 127, 0.18);
@@ -17,6 +18,7 @@
     --surface: var(--tg-theme-secondary-bg-color, #1e2124);
     --text: var(--tg-theme-text-color, #f0f0f0);
     --hint: var(--tg-theme-hint-color, #9aa0a6);
+    --accent-ink: #5eead4;
     --accent-soft: rgba(45, 212, 191, 0.1);
   }
 }
@@ -1443,4 +1445,313 @@ body {
 .spoiler.is-hidden:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ---------- Сворачиваемые секции (Collapsible) ---------- */
+.collapsible {
+  margin-bottom: 8px;
+}
+
+.collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.entry-more .collapse-btn {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hint);
+  padding: 8px 0 2px;
+}
+
+.entry-more .collapsible-body {
+  gap: 6px;
+}
+
+.detail-markup {
+  margin-bottom: 12px;
+}
+
+/* ---------- Список записей: поиск и фильтр ---------- */
+.list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.list-filter .collapse-btn {
+  font-size: 14px;
+  padding: 8px 0;
+}
+
+.list-filter .collapsible-body {
+  padding-top: 4px;
+}
+
+.list-filter .body-grid {
+  margin-bottom: 8px;
+}
+
+/* ---------- Эмоции, сгруппированные по валентности ---------- */
+.emotion-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emotion-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emotion-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.emotion-check {
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.body-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eye-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+/* ---------- Всплывающая плашка (Toast) ---------- */
+.toast {
+  position: fixed;
+  top: calc(68px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.2);
+  font-size: 14px;
+  animation: toast-in 0.18s ease;
+}
+
+.toast-text {
+  min-width: 0;
+}
+
+.toast-action {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ---------- Bottom-sheet подтверждения и онбординг ---------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.45);
+  animation: sheet-fade 0.15s ease;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  animation: sheet-up 0.2s ease;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sheet-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--hint);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.sheet-actions .btn {
+  flex: 1;
+}
+
+.btn-danger {
+  background: #c0392b;
+  color: #fff;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.onboarding-backdrop {
+  align-items: center;
+}
+
+.onboarding {
+  text-align: center;
+  align-items: center;
+}
+
+.onboarding .sheet-actions {
+  width: 100%;
+}
+
+.onboarding-emoji {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.onboarding-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.onboarding-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.onboarding-dot.is-active {
+  background: var(--accent);
+}
+
+/* ---------- Сворачиваемое пояснение в настройках ---------- */
+.settings-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--hint);
+  padding: 2px 0;
+}
+
+.settings-details[open] summary {
+  margin-bottom: 6px;
+}
+
+/* ---------- Контраст мелкого акцентного текста (AA) ---------- */
+.chev,
+.body-item.is-active,
+.deep-toggle,
+.ai-btn,
+.ok-note,
+.radio-chip.is-active,
+.entry-worked,
+.polish-label,
+.tabbar-item.is-active,
+.period-chip.is-active,
+.queue-why,
+.queue-go,
+.people-suggest,
+.header-btn.is-active,
+.app.is-private .header-btn.is-active,
+.distortion-tag,
+.calendar-nav:active {
+  color: var(--accent-ink);
+}
+
+/* ---------- Доступность: видимый фокус с клавиатуры ---------- */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[role='button']:focus-visible,
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Уважение к prefers-reduced-motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn:active,
+  .fab:active {
+    transform: none;
+  }
 }

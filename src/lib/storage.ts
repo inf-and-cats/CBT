@@ -6,6 +6,7 @@ const PREFIX = 'cbt_';
 const ENTRY_PREFIX = `${PREFIX}entry_`;
 const SETTINGS_KEY = `${PREFIX}settings`;
 const APIKEY_KEY = `${PREFIX}apikey`;
+const ONBOARDED_KEY = `${PREFIX}onboarded`;
 
 interface StorageDriver {
   get(key: string): Promise<string | null>;
@@ -170,6 +171,24 @@ export async function loadSettings(): Promise<Settings> {
 
 export async function saveSettings(settings: Settings): Promise<void> {
   await driver().set(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+/** Показывался ли пользователю вводный онбординг. */
+export async function hasOnboarded(): Promise<boolean> {
+  try {
+    return (await driver().get(ONBOARDED_KEY)) === '1';
+  } catch {
+    // Если хранилище недоступно — не показываем онбординг повторно.
+    return true;
+  }
+}
+
+export async function markOnboarded(): Promise<void> {
+  try {
+    await driver().set(ONBOARDED_KEY, '1');
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Таймаут на callback-вызовы Telegram: зависший клиент не должен «вешать» сохранение. */
