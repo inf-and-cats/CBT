@@ -232,11 +232,40 @@ body {
   border: 1px solid;
 }
 
+/*
+ * В карточках (записи и очередь) эмоции идут одной строкой с горизонтальной
+ * прокруткой — так карточка не растёт в высоту из-за длинного ряда эмоций.
+ * На экране самой записи (.detail-snapshot) чипы по-прежнему переносятся.
+ */
+.entry-top .entry-badges {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: 1px 0;
+}
+
+.entry-top .entry-badges::-webkit-scrollbar {
+  display: none;
+}
+
+.entry-top .entry-badge {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+
 .entry-intensity {
   font-size: 13px;
   font-weight: 700;
   color: var(--hint);
   margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .entry-del {
@@ -247,6 +276,7 @@ body {
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
+  flex: 0 0 auto;
 }
 
 .entry-del:active {
