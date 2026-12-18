@@ -11,12 +11,110 @@ import {
 import { suggestQueueOrder } from '../lib/ai';
 import { haptic } from '../lib/telegram';
 import type { Entry } from '../types';
+import Spoiler from './Spoiler';
 
 interface Props {
   entries: Entry[];
   aiEnabled: boolean;
+  privacy: boolean;
   apiKey: string;
   onOpen: (entry: Entry) => void;
+}
+
+interface QueueCardProps {
+  entry: Entry;
+  privacy: boolean;
+  why?: string;
+  onOpen: (entry: Entry) => void;
+}
+
+/** Карточка очереди: держит собственное состояние «раскрыта/скрыта» для спойлера. */
+function QueueCard({ entry: e, privacy, why, onOpen }: QueueCardProps) {
+  const [revealed, setRevealed] = useState(false);
+  const emotionIds = entryEmotionIds(e);
+  const toggle = () => setRevealed((v) => !v);
+
+  return (
+    <article
+      className="entry-card entry-card-btn queue-card"
+      role="button"
+      tabIndex={0}
+      aria-label={privacy && !revealed ? 'Проработать запись' : `Проработать запись: ${e.thought}`}
+      onClick={() => onOpen(e)}
+      onKeyDown={(ev) => {
+        if (ev.target !== ev.currentTarget) return;
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          onOpen(e);
+        }
+      }}
+    >
+      <div className="entry-top">
+        <div className="entry-badges">
+          {emotionIds.map((id) => {
+            const emo = emotionDef(id);
+            return (
+              <span
+                key={id}
+                className="entry-badge"
+                style={{
+                  color: emo.color,
+                  borderColor: emo.color,
+                  background: `${emo.color}14`,
+                }}
+              >
+                <span aria-hidden="true">{emo.emoji}</span> {emo.label}
+              </span>
+            );
+          })}
+        </div>
+        <span className="entry-intensity" title="Интенсивность">
+          {e.intensity}/10
+        </span>
+      </div>
+
+      <Spoiler
+        as="p"
+        className="entry-thought"
+        privacy={privacy}
+        revealed={revealed}
+        onToggle={toggle}
+      >
+        {e.thought}
+      </Spoiler>
+
+      {e.situation && (
+        <Spoiler
+          as="p"
+          className="entry-meta"
+          privacy={privacy}
+          revealed={revealed}
+          onToggle={toggle}
+        >
+          <span className="meta-key">Ситуация:</span> {e.situation}
+        </Spoiler>
+      )}
+
+      {why && (
+        <Spoiler
+          as="p"
+          className="queue-why"
+          privacy={privacy}
+          revealed={revealed}
+          onToggle={toggle}
+        >
+          AI: {why}
+        </Spoiler>
+      )}
+
+      <div className="entry-date queue-date">
+        {formatDateTime(e.createdAt)}
+        <span className="queue-go" aria-hidden="true">
+          Проработать ›
+        </span>
+      </div>
+    </article>
+  );
 }
 
 const SORTS: { id: QueueSort; label: string }[] = [
@@ -32,7 +130,7 @@ const MAX_AI_ITEMS = 20;
  * Очередь «Проработать»: непроработанные записи с детерминированными сортировками.
  * Опционально AI может предложить порядок обхода — только по явному нажатию.
  */
-export default function WorkQueue({ entries, aiEnabled, apiKey, onOpen }: Props) {
+export default function WorkQueue({ entries, aiEnabled, privacy, apiKey, onOpen }: Props) {
   const [sort, setSort] = useState<QueueSort>('intensity');
   const [aiOrder, setAiOrder] = useState<{
     order: string[];
@@ -169,68 +267,15 @@ export default function WorkQueue({ entries, aiEnabled, apiKey, onOpen }: Props)
       )}
 
       <div className="entry-list">
-        {ordered.map((e) => {
-          const emotionIds = entryEmotionIds(e);
-          const why = aiOrder?.reasons[e.id];
-          return (
-            <article
-              key={e.id}
-              className="entry-card entry-card-btn queue-card"
-              role="button"
-              tabIndex={0}
-              aria-label={`Проработать запись: ${e.thought}`}
-              onClick={() => onOpen(e)}
-              onKeyDown={(ev) => {
-                if (ev.target !== ev.currentTarget) return;
-                if (ev.key === 'Enter' || ev.key === ' ') {
-                  ev.preventDefault();
-                  onOpen(e);
-                }
-              }}
-            >
-              <div className="entry-top">
-                <div className="entry-badges">
-                  {emotionIds.map((id) => {
-                    const emo = emotionDef(id);
-                    return (
-                      <span
-                        key={id}
-                        className="entry-badge"
-                        style={{
-                          color: emo.color,
-                          borderColor: emo.color,
-                          background: `${emo.color}14`,
-                        }}
-                      >
-                        <span aria-hidden="true">{emo.emoji}</span> {emo.label}
-                      </span>
-                    );
-                  })}
-                </div>
-                <span className="entry-intensity" title="Интенсивность">
-                  {e.intensity}/10
-                </span>
-              </div>
-
-              <p className="entry-thought">{e.thought}</p>
-
-              {e.situation && (
-                <p className="entry-meta">
-                  <span className="meta-key">Ситуация:</span> {e.situation}
-                </p>
-              )}
-
-              {why && <p className="queue-why">AI: {why}</p>}
-
-              <div className="entry-date queue-date">
-                {formatDateTime(e.createdAt)}
-                <span className="queue-go" aria-hidden="true">
-                  Проработать ›
-                </span>
-              </div>
-            </article>
-          );
-        })}
+        {ordered.map((e) => (
+          <QueueCard
+            key={e.id}
+            entry={e}
+            privacy={privacy}
+            why={aiOrder?.reasons[e.id]}
+            onOpen={onOpen}
+          />
+        ))}
       </div>
     </div>
   );

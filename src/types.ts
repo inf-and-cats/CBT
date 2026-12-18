@@ -66,9 +66,12 @@ export interface Settings {
   aiEnabled: boolean;
   /** Глубина по умолчанию для нового экрана записи */
   defaultDepth: Depth;
+  /** Режим приватности: мысли в карточках размыты от посторонних. */
+  privacyMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   aiEnabled: false,
   defaultDepth: 'quick',
+  privacyMode: false,
 };

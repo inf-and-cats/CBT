@@ -41,6 +41,11 @@ export default function Settings({
     onChangeSettings({ ...settings, defaultDepth: depth });
   };
 
+  const togglePrivacy = () => {
+    onChangeSettings({ ...settings, privacyMode: !settings.privacyMode });
+    haptic('selection');
+  };
+
   const saveKey = async () => {
     const key = keyInput.trim();
     if (!key || saving) return;
@@ -170,6 +175,23 @@ export default function Settings({
         </div>
         <p className="muted small">
           Можно менять для каждой записи кнопкой «Проработать мысль».
+        </p>
+      </section>
+
+      <section className="settings-group">
+        <h2 className="settings-title">Приватность</h2>
+        <label className="toggle-row">
+          <span>Скрывать мысли от посторонних</span>
+          <span className={'switch' + (settings.privacyMode ? ' is-on' : '')}>
+            <input type="checkbox" checked={settings.privacyMode} onChange={togglePrivacy} />
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
+          </span>
+        </label>
+        <p className="muted small">
+          Мысли, ситуации и рациональные ответы в карточках размываются. Кнопка-глаз 🙈 в шапке
+          включает и выключает режим, а тап по размытому тексту временно раскрывает одну карточку.
         </p>
       </section>
 

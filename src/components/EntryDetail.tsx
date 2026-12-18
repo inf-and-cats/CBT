@@ -7,6 +7,7 @@ import type { DistortionId, Entry } from '../types';
 import BodyTags from './BodyTags';
 import DistortionPicker from './DistortionPicker';
 import IntensityScale from './IntensityScale';
+import Spoiler from './Spoiler';
 import TextPolish from './TextPolish';
 
 /** Максимум тем на одну запись. */
@@ -15,6 +16,7 @@ const MAX_TAGS = 5;
 interface Props {
   entry: Entry;
   aiEnabled: boolean;
+  privacy: boolean;
   apiKey: string;
   onSave: (entry: Entry) => Promise<void>;
   onBack: () => void;
@@ -25,9 +27,11 @@ interface Props {
  * Исходный «снимок» (мысль, эмоции, интенсивность, ситуация, тело, дата) не редактируется —
  * дописываются только поля КПТ-протокола.
  */
-export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }: Props) {
+export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave, onBack }: Props) {
   const emotionIds = entry.emotions?.length ? entry.emotions : entry.emotion ? [entry.emotion] : [];
   const intensityScale = intensityScaleFor(emotionIds);
+  const [revealed, setRevealed] = useState(false);
+  const toggleReveal = () => setRevealed((v) => !v);
 
   const [distortions, setDistortions] = useState<DistortionId[]>(entry.distortions ?? []);
   const [rationalResponse, setRationalResponse] = useState(entry.rationalResponse ?? '');
@@ -139,15 +143,33 @@ export default function EntryDetail({ entry, aiEnabled, apiKey, onSave, onBack }
           })}
         </div>
 
-        <p className="entry-thought">{entry.thought}</p>
+        <Spoiler
+          as="p"
+          className="entry-thought"
+          privacy={privacy}
+          revealed={revealed}
+          onToggle={toggleReveal}
+        >
+          {entry.thought}
+        </Spoiler>
 
         {entry.situation && (
-          <p className="entry-meta">
+          <Spoiler
+            as="p"
+            className="entry-meta"
+            privacy={privacy}
+            revealed={revealed}
+            onToggle={toggleReveal}
+          >
             <span className="meta-key">Ситуация:</span> {entry.situation}
-          </p>
+          </Spoiler>
         )}
 
-        <BodyTags items={entry.body ?? []} />
+        {entry.body && entry.body.length > 0 && (
+          <Spoiler privacy={privacy} revealed={revealed} onToggle={toggleReveal}>
+            <BodyTags items={entry.body} />
+          </Spoiler>
+        )}
 
         <p className="entry-meta">
           <span className="meta-key">Интенсивность:</span> {entry.intensity}/10

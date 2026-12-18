@@ -114,6 +114,11 @@ export default function App() {
     else await apiKeyStore.remove();
   };
 
+  const togglePrivacy = () => {
+    haptic('selection');
+    void changeSettings({ ...settings, privacyMode: !settings.privacyMode });
+  };
+
   const changeTab = (tab: TabId) => {
     if (tab === screen) return;
     haptic('selection');
@@ -125,7 +130,10 @@ export default function App() {
   return (
     <div
       className={
-        'app' + (isTopScreen(screen) ? ' has-tabbar' : '') + (screen === 'list' ? ' has-fab' : '')
+        'app' +
+        (isTopScreen(screen) ? ' has-tabbar' : '') +
+        (screen === 'list' ? ' has-fab' : '') +
+        (settings.privacyMode ? ' is-private' : '')
       }
     >
       <header className="header">
@@ -142,7 +150,16 @@ export default function App() {
           </button>
         )}
         <h1 className="header-title">{TITLES[screen]}</h1>
-        <span className="header-spacer" />
+        <button
+          type="button"
+          className={'header-btn' + (settings.privacyMode ? ' is-active' : '')}
+          aria-label={settings.privacyMode ? 'Показать мысли' : 'Скрыть мысли'}
+          aria-pressed={settings.privacyMode}
+          title={settings.privacyMode ? 'Показать мысли' : 'Скрыть мысли'}
+          onClick={togglePrivacy}
+        >
+          <span aria-hidden="true">{settings.privacyMode ? '🙈' : '👁'}</span>
+        </button>
       </header>
 
       <main className="screen">
@@ -152,6 +169,7 @@ export default function App() {
           <>
             <EntryList
               entries={entries}
+              privacy={settings.privacyMode}
               onOpen={(e) => openEntry(e, 'list')}
               onDelete={handleDelete}
             />
@@ -184,6 +202,7 @@ export default function App() {
           <EntryDetail
             entry={activeEntry}
             aiEnabled={settings.aiEnabled}
+            privacy={settings.privacyMode}
             apiKey={apiKey}
             onSave={handleSaveEntry}
             onBack={backFromDetail}
@@ -192,6 +211,7 @@ export default function App() {
           <WorkQueue
             entries={entries}
             aiEnabled={settings.aiEnabled}
+            privacy={settings.privacyMode}
             apiKey={apiKey}
             onOpen={(e) => openEntry(e, 'work')}
           />
