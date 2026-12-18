@@ -9,12 +9,15 @@ import DistortionPicker from './DistortionPicker';
 import IntensityScale from './IntensityScale';
 import Spoiler from './Spoiler';
 import TextPolish from './TextPolish';
+import ThoughtAnalysis from './ThoughtAnalysis';
 
 /** Максимум тем на одну запись. */
 const MAX_TAGS = 5;
 
 interface Props {
   entry: Entry;
+  /** Все записи дневника — контекст для AI-разбора этой мысли */
+  allEntries: Entry[];
   aiEnabled: boolean;
   privacy: boolean;
   apiKey: string;
@@ -27,7 +30,15 @@ interface Props {
  * Исходный «снимок» (мысль, эмоции, интенсивность, ситуация, тело, дата) не редактируется —
  * дописываются только поля КПТ-протокола.
  */
-export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave, onBack }: Props) {
+export default function EntryDetail({
+  entry,
+  allEntries,
+  aiEnabled,
+  privacy,
+  apiKey,
+  onSave,
+  onBack,
+}: Props) {
   const emotionIds = entry.emotions?.length ? entry.emotions : entry.emotion ? [entry.emotion] : [];
   const intensityScale = intensityScaleFor(emotionIds);
   const [revealed, setRevealed] = useState(false);
@@ -43,6 +54,12 @@ export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave,
     entry.reRatedIntensity ?? entry.intensity,
   );
   const [beliefAfter, setBeliefAfter] = useState(entry.beliefAfter ?? entry.beliefBefore ?? 80);
+  // Для фактичных мыслей шкала «вера в мысль» неприменима — её можно отключить.
+  // Если запись уже проработана, но вера не сохранена — значит, её отметили неприменимой.
+  const [beliefNa, setBeliefNa] = useState(
+    entry.beliefBefore === undefined &&
+      (Boolean(entry.distortions?.length) || Boolean(entry.rationalResponse?.trim())),
+  );
   const [saving, setSaving] = useState(false);
   const [tags, setTags] = useState<string[]>(entry.tags ?? []);
   const [tagsLoading, setTagsLoading] = useState(false);
@@ -102,13 +119,15 @@ export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave,
     else delete next.distortions;
     if (cleanRational) next.rationalResponse = cleanRational;
     else delete next.rationalResponse;
-    if (distortions.length || cleanRational) next.beliefBefore = beliefBefore;
+    if (beliefNa) delete next.beliefBefore;
+    else if (distortions.length || cleanRational) next.beliefBefore = beliefBefore;
     else delete next.beliefBefore;
     if (tags.length) next.tags = tags;
     else delete next.tags;
     if (reRated) {
       next.reRatedIntensity = reRatedIntensity;
-      next.beliefAfter = beliefAfter;
+      if (beliefNa) delete next.beliefAfter;
+      else next.beliefAfter = beliefAfter;
     } else {
       delete next.reRatedIntensity;
       delete next.beliefAfter;
@@ -180,6 +199,13 @@ export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave,
           🔒 Исходная запись не изменяется — ниже ты только дополняешь проработку.
         </p>
       </section>
+
+      <ThoughtAnalysis
+        entry={entry}
+        allEntries={allEntries}
+        aiEnabled={aiEnabled}
+        apiKey={apiKey}
+      />
 
       <form
         className="form"
@@ -262,24 +288,37 @@ export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave,
           )}
         </div>
 
-        <div className="field">
-          <IntensityScale
-            value={beliefBefore}
-            onChange={setBeliefBefore}
-            label="Насколько я верю в мысль (до)"
-            ariaLabel="Вера в мысль до"
-            min={0}
-            max={100}
-            step={5}
-            unit=" %"
-            leftLabel="0 %"
-            rightLabel="100 %"
+        <label className="recheck">
+          <input
+            type="checkbox"
+            checked={beliefNa}
+            onChange={(e) => setBeliefNa(e.target.checked)}
           />
-        </div>
+          <span>Это факт — вера в мысль неприменима</span>
+        </label>
+
+        {!beliefNa && (
+          <div className="field">
+            <IntensityScale
+              value={beliefBefore}
+              onChange={setBeliefBefore}
+              label="Насколько я верю в мысль (до)"
+              ariaLabel="Вера в мысль до"
+              min={0}
+              max={100}
+              step={5}
+              unit=" %"
+              leftLabel="0 %"
+              rightLabel="100 %"
+            />
+          </div>
+        )}
 
         <label className="recheck">
           <input type="checkbox" checked={reRated} onChange={toggleReRated} />
-          <span>Переоценить эмоцию и веру в мысль (после)</span>
+          <span>
+            {beliefNa ? 'Переоценить эмоцию (после)' : 'Переоценить эмоцию и веру в мысль (после)'}
+          </span>
         </label>
 
         {reRated && (
@@ -292,18 +331,20 @@ export default function EntryDetail({ entry, aiEnabled, privacy, apiKey, onSave,
               rightLabel={intensityScale.right}
               distress={intensityScale.distress}
             />
-            <IntensityScale
-              value={beliefAfter}
-              onChange={setBeliefAfter}
-              label="Вера в мысль (после)"
-              ariaLabel="Вера в мысль после"
-              min={0}
-              max={100}
-              step={5}
-              unit=" %"
-              leftLabel="0 %"
-              rightLabel="100 %"
-            />
+            {!beliefNa && (
+              <IntensityScale
+                value={beliefAfter}
+                onChange={setBeliefAfter}
+                label="Вера в мысль (после)"
+                ariaLabel="Вера в мысль после"
+                min={0}
+                max={100}
+                step={5}
+                unit=" %"
+                leftLabel="0 %"
+                rightLabel="100 %"
+              />
+            )}
           </div>
         )}
 

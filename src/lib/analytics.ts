@@ -368,3 +368,54 @@ export function tagCounts(entries: Entry[]): TagCount[] {
     (a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'ru'),
   );
 }
+
+/**
+ * Похожие записи для контекста AI-разбора одной мысли.
+ * Сначала записи с общими темами (вес 3) и эмоциями (вес 1), затем самые свежие.
+ * Целевая запись всегда идёт первой; всего не больше `max` записей (включая целевую).
+ */
+export function relatedEntries(target: Entry, all: Entry[], max = 20): Entry[] {
+  const limit = Math.max(1, max);
+  const targetTags = new Set(
+    (target.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
+  );
+  const targetEmotions = new Set<EmotionId>(
+    target.emotions?.length ? target.emotions : target.emotion ? [target.emotion] : [],
+  );
+
+  const emotionsOf = (e: Entry): EmotionId[] =>
+    e.emotions?.length ? e.emotions : e.emotion ? [e.emotion] : [];
+
+  const timeOf = (e: Entry): number => {
+    const t = Date.parse(e.createdAt);
+    return Number.isNaN(t) ? 0 : t;
+  };
+
+  const byId = (a: Entry, b: Entry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+  const others = all.filter((e) => e.id !== target.id);
+
+  const related = others
+    .map((e) => {
+      const sharedTags = (e.tags ?? []).filter((t) => targetTags.has(t.trim().toLowerCase())).length;
+      const sharedEmotions = emotionsOf(e).filter((id) => targetEmotions.has(id)).length;
+      return { e, score: sharedTags * 3 + sharedEmotions };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || timeOf(b.e) - timeOf(a.e) || byId(a.e, b.e))
+    .map((x) => x.e);
+
+  const picked = related.slice(0, limit - 1);
+  if (picked.length < limit - 1) {
+    const pickedIds = new Set(picked.map((e) => e.id));
+    const rest = others
+      .filter((e) => !pickedIds.has(e.id))
+      .sort((a, b) => timeOf(b) - timeOf(a) || byId(a, b));
+    for (const e of rest) {
+      if (picked.length >= limit - 1) break;
+      picked.push(e);
+    }
+  }
+
+  return [target, ...picked];
+}

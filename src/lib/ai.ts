@@ -1,5 +1,7 @@
-import { DISTORTIONS } from '../constants';
-import type { DistortionId } from '../types';
+import { DISTORTIONS, distortionDef, emotionLabels } from '../constants';
+import { formatDateTime } from './format';
+import { entryEmotionIds } from './queue';
+import type { DistortionId, Entry } from '../types';
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions';
 const MODEL = 'deepseek-chat';
@@ -20,9 +22,21 @@ export interface AiChip {
   distortionId?: DistortionId;
 }
 
+/**
+ * Общая оговорка про диагностику: пользователь открыт к обсуждению возможных
+ * диагностических паттернов, поэтому модель может их называть — но как гипотезы,
+ * а не как категоричный диагноз. Используется во всех терапевтических промптах.
+ */
+const DIAGNOSTIC_NOTE =
+  'Пользователь открыт к обсуждению возможных диагностических паттернов: ты можешь отмечать, ' +
+  'на что похожи записи, и связывать их с возможными состояниями (например, генерализованное ' +
+  'тревожное расстройство), но формулируй это как гипотезы, а не категоричный диагноз, ' +
+  'и не давай медицинских назначений.';
+
 const SYSTEM_PROMPT =
   'Ты — деликатный помощник по когнитивно-поведенческой терапии (КПТ). ' +
-  'Ты не ставишь диагнозы, не осуждаешь и не пишешь ответ за пользователя — только предлагаешь варианты. ' +
+  `${DIAGNOSTIC_NOTE} ` +
+  'Ты не осуждаешь и не пишешь ответ за пользователя — только предлагаешь варианты. ' +
   'Отвечай кратко, без вступлений и выводов, списком, каждый пункт с новой строки.';
 
 function buildUserPrompt(ctx: AiHintContext): string {
@@ -350,6 +364,26 @@ export interface AiSummaryEntry {
   beliefAfter?: number;
 }
 
+/** Запись дневника → компактный payload для AI-итогов и разбора мысли. */
+export function entryToAiPayload(e: Entry): AiSummaryEntry {
+  return {
+    date: formatDateTime(e.createdAt),
+    emotions: emotionLabels(entryEmotionIds(e)),
+    intensity: e.intensity,
+    thought: e.thought,
+    situation: e.situation,
+    body: e.body?.length ? e.body.join(', ') : undefined,
+    tags: e.tags,
+    distortions: e.distortions?.length
+      ? e.distortions.map((d) => distortionDef(d).label).join(', ')
+      : undefined,
+    rationalResponse: e.rationalResponse,
+    reRatedIntensity: e.reRatedIntensity,
+    beliefBefore: e.beliefBefore,
+    beliefAfter: e.beliefAfter,
+  };
+}
+
 export interface AiSummaryContext {
   periodLabel: string;
   entries: AiSummaryEntry[];
@@ -358,8 +392,9 @@ export interface AiSummaryContext {
 }
 
 const SUMMARY_SYSTEM_PROMPT =
-  'Ты — деликатный помощник по когнитивно-поведенческой терапии (КПТ). Ты не ставишь диагнозы, не осуждаешь ' +
-  'и не даёшь медицинских рекомендаций. Пиши на русском подробно и по делу: связным текстом из нескольких ' +
+  'Ты — деликатный помощник по когнитивно-поведенческой терапии (КПТ). ' +
+  `${DIAGNOSTIC_NOTE} ` +
+  'Не осуждаешь. Пиши на русском подробно и по делу: связным текстом из нескольких ' +
   'абзацев, без списков, заголовков, нумерации, вступлений и общих фраз. ' +
   'Не используй длинное тире, вместо него ставь среднее тире «–».';
 
@@ -368,20 +403,23 @@ function clip(s: string, max: number): string {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
+/** Одна запись в строку для промпта (для целевой добавляется пометка). */
+function formatEntryLine(e: AiSummaryEntry, index: number, isTarget: boolean): string {
+  let line = `${index + 1}. ${isTarget ? '[ЦЕЛЕВАЯ] ' : ''}${e.date} · ${e.emotions || 'эмоции не указаны'} · ${e.intensity}/10: «${clip(e.thought, 400)}»`;
+  if (e.situation) line += ` | ситуация: «${clip(e.situation, 220)}»`;
+  if (e.body) line += ` | тело: ${clip(e.body, 160)}`;
+  if (e.tags?.length) line += ` | темы: ${e.tags.join(', ')}`;
+  if (e.distortions) line += ` | искажения: ${e.distortions}`;
+  if (e.rationalResponse) line += ` | рациональный ответ: «${clip(e.rationalResponse, 320)}»`;
+  if (e.reRatedIntensity !== undefined) line += ` | после: ${e.reRatedIntensity}/10`;
+  if (e.beliefBefore !== undefined && e.beliefAfter !== undefined) {
+    line += ` | вера в мысль: ${e.beliefBefore}% → ${e.beliefAfter}%`;
+  }
+  return line;
+}
+
 function buildSummaryPrompt(ctx: AiSummaryContext): string {
-  const lines = ctx.entries.map((e, i) => {
-    let line = `${i + 1}. ${e.date} · ${e.emotions || 'эмоции не указаны'} · ${e.intensity}/10: «${clip(e.thought, 400)}»`;
-    if (e.situation) line += ` | ситуация: «${clip(e.situation, 220)}»`;
-    if (e.body) line += ` | тело: ${clip(e.body, 160)}`;
-    if (e.tags?.length) line += ` | темы: ${e.tags.join(', ')}`;
-    if (e.distortions) line += ` | искажения: ${e.distortions}`;
-    if (e.rationalResponse) line += ` | рациональный ответ: «${clip(e.rationalResponse, 320)}»`;
-    if (e.reRatedIntensity !== undefined) line += ` | после: ${e.reRatedIntensity}/10`;
-    if (e.beliefBefore !== undefined && e.beliefAfter !== undefined) {
-      line += ` | вера в мысль: ${e.beliefBefore}% → ${e.beliefAfter}%`;
-    }
-    return line;
-  });
+  const lines = ctx.entries.map((e, i) => formatEntryLine(e, i, false));
   const tone = ctx.avgTone !== null ? ` Средний тон: ${ctx.avgTone.toFixed(1)} из ±10.` : '';
   return (
     `Период: ${ctx.periodLabel}. Записей: ${ctx.entries.length}, проработано: ${ctx.worked}.${tone}\n\n` +
@@ -415,6 +453,63 @@ export async function periodSummary(apiKey: string, ctx: AiSummaryContext): Prom
     0.5,
     1600,
     // Подробный итог генерируется дольше обычных подсказок.
+    60000,
+  );
+  const text = toEnDash(cleanPolished(content));
+  if (!text) {
+    throw new Error('Не получилось разобрать ответ. Попробуйте ещё раз.');
+  }
+  return text;
+}
+
+/* ---------- «Разобрать мысль»: разбор одной мысли в контексте дневника ---------- */
+
+export interface AnalyzeThoughtContext {
+  /** Целевая мысль — разбираем именно её */
+  target: AiSummaryEntry;
+  /** Связанные записи (по темам/эмоциям) — контекст для разбора */
+  context: AiSummaryEntry[];
+}
+
+const ANALYZE_SYSTEM_PROMPT =
+  'Ты — деликатный помощник по когнитивно-поведенческой терапии (КПТ). ' +
+  `${DIAGNOSTIC_NOTE} ` +
+  'Не осуждаешь. Пиши на русском подробно и по делу: связным текстом из нескольких ' +
+  'абзацев, без списков, заголовков, нумерации, вступлений и общих фраз. ' +
+  'Не используй длинное тире, вместо него ставь среднее тире «–».';
+
+function buildAnalyzePrompt(ctx: AnalyzeThoughtContext): string {
+  const all = [ctx.target, ...ctx.context];
+  const lines = all.map((e, i) => formatEntryLine(e, i, i === 0));
+  return (
+    `Записей в контексте: ${all.length} (целевая — первая, помечена «[ЦЕЛЕВАЯ]»).\n\n` +
+    `Записи:\n${lines.join('\n')}\n\n` +
+    'Задача: разбери ЦЕЛЕВУЮ мысль в контексте остальных записей дневника. ' +
+    'Объясни, почему именно она может возникать: с какими повторяющимися темами, эмоциями и ' +
+    'когнитивными искажениями из дневника она связана, какие триггеры и закономерности видны, ' +
+    'как она соотносится с уже проделанной проработкой (рациональные ответы, динамика «до → после»), ' +
+    'и на что можно бережно обратить внимание дальше. ' +
+    'Если уместно, отметь, на какие диагностические паттерны это похоже (например, черты ' +
+    'генерализованного тревожного расстройства: катастрофизация, непереносимость неопределённости, ' +
+    'навязчивое беспокойство), но формулируй это как гипотезу, а не как диагноз. ' +
+    'Объём: 4–6 абзацев, примерно 1500–2500 знаков, связными абзацами, без маркированных списков, ' +
+    'нумерации и заголовков. Обращайся на «ты», без оценок, ярлыков и морализаторства. ' +
+    'Опирайся только на текст записей, не выдумывай факты и даты. ' +
+    'Не используй длинное тире, вместо него ставь среднее тире «–».'
+  );
+}
+
+/** «Разобрать мысль»: разбор одной мысли в контексте дневника. Запрос уходит только по явному нажатию. */
+export async function analyzeThought(apiKey: string, ctx: AnalyzeThoughtContext): Promise<string> {
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: ANALYZE_SYSTEM_PROMPT },
+      { role: 'user', content: buildAnalyzePrompt(ctx) },
+    ],
+    0.5,
+    1600,
+    // Подробный разбор генерируется дольше обычных подсказок.
     60000,
   );
   const text = toEnDash(cleanPolished(content));

@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
-import { distortionDef, emotionLabels } from '../constants';
-import { periodSummary } from '../lib/ai';
+import { entryToAiPayload, periodSummary } from '../lib/ai';
 import { summarize } from '../lib/analytics';
-import { formatDateTime } from '../lib/format';
-import { entryEmotionIds } from '../lib/queue';
 import type { Entry } from '../types';
 
 interface Props {
@@ -44,22 +41,7 @@ export default function PeriodSummary({ entries, periodLabel, aiEnabled, apiKey 
     setError(null);
     try {
       const summary = summarize(entries);
-      const payload = entries.slice(0, MAX_AI_ENTRIES).map((e) => ({
-        date: formatDateTime(e.createdAt),
-        emotions: emotionLabels(entryEmotionIds(e)),
-        intensity: e.intensity,
-        thought: e.thought,
-        situation: e.situation,
-        body: e.body?.length ? e.body.join(', ') : undefined,
-        tags: e.tags,
-        distortions: e.distortions?.length
-          ? e.distortions.map((d) => distortionDef(d).label).join(', ')
-          : undefined,
-        rationalResponse: e.rationalResponse,
-        reRatedIntensity: e.reRatedIntensity,
-        beliefBefore: e.beliefBefore,
-        beliefAfter: e.beliefAfter,
-      }));
+      const payload = entries.slice(0, MAX_AI_ENTRIES).map(entryToAiPayload);
       const text = await periodSummary(apiKey, {
         periodLabel,
         entries: payload,
@@ -102,7 +84,9 @@ export default function PeriodSummary({ entries, periodLabel, aiEnabled, apiKey 
       {result && (
         <>
           <p className="ai-summary-text">{result}</p>
-          <p className="muted small">Это не диагноз и не медицинская рекомендация.</p>
+          <p className="muted small">
+            Это гипотеза на основе твоих записей, а не медицинское заключение.
+          </p>
         </>
       )}
     </section>

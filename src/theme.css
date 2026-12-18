@@ -1371,6 +1371,11 @@ body {
   white-space: pre-wrap;
 }
 
+/* «Разобрать мысль» на экране проработки */
+.thought-analysis {
+  margin-bottom: 16px;
+}
+
 /* ---------- Режим приватности: размытие мыслей ---------- */
 .header-btn.is-active,
 .app.is-private .header-btn.is-active {

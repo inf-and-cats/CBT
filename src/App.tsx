@@ -201,6 +201,7 @@ export default function App() {
         ) : screen === 'detail' && activeEntry ? (
           <EntryDetail
             entry={activeEntry}
+            allEntries={entries}
             aiEnabled={settings.aiEnabled}
             privacy={settings.privacyMode}
             apiKey={apiKey}
