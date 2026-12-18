@@ -260,6 +260,34 @@ body {
   scroll-snap-align: start;
 }
 
+/* Мягкое затухание ряда у края, за которым ещё есть чипы (data-fade из EmotionBadges). */
+.entry-top .entry-badges[data-fade='right'] {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 24px);
+  mask-image: linear-gradient(to left, transparent 0, #000 24px);
+}
+
+.entry-top .entry-badges[data-fade='left'] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px);
+  mask-image: linear-gradient(to right, transparent 0, #000 24px);
+}
+
+.entry-top .entry-badges[data-fade='both'] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+}
+
 .entry-intensity {
   font-size: 13px;
   font-weight: 700;

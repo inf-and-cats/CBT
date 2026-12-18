@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { emotionDef, emotionLabels } from '../constants';
+import { emotionLabels } from '../constants';
 import { formatDateTime, pluralRu } from '../lib/format';
 import {
   applyOrder,
@@ -11,6 +11,7 @@ import {
 import { suggestQueueOrder } from '../lib/ai';
 import { haptic } from '../lib/telegram';
 import type { Entry } from '../types';
+import EmotionBadges from './EmotionBadges';
 import Spoiler from './Spoiler';
 
 interface Props {
@@ -50,24 +51,7 @@ function QueueCard({ entry: e, privacy, why, onOpen }: QueueCardProps) {
       }}
     >
       <div className="entry-top">
-        <div className="entry-badges">
-          {emotionIds.map((id) => {
-            const emo = emotionDef(id);
-            return (
-              <span
-                key={id}
-                className="entry-badge"
-                style={{
-                  color: emo.color,
-                  borderColor: emo.color,
-                  background: `${emo.color}14`,
-                }}
-              >
-                <span aria-hidden="true">{emo.emoji}</span> {emo.label}
-              </span>
-            );
-          })}
-        </div>
+        <EmotionBadges emotions={emotionIds} />
         <span className="entry-intensity" title="Интенсивность">
           {e.intensity}/10
         </span>

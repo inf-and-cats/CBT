@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { distortionDef, EMOTIONS, emotionDef } from '../constants';
+import { distortionDef, EMOTIONS } from '../constants';
 import { isWorked } from '../lib/analytics';
 import { filterEntries } from '../lib/filter';
 import { formatDateTime } from '../lib/format';
 import type { EmotionId, Entry } from '../types';
 import BodyTags from './BodyTags';
 import Collapsible from './Collapsible';
+import EmotionBadges from './EmotionBadges';
 import Spoiler from './Spoiler';
 
 interface Props {
@@ -57,24 +58,7 @@ function EntryCard({ entry: e, privacy, onOpen, onDelete }: CardProps) {
       }}
     >
       <div className="entry-top">
-        <div className="entry-badges">
-          {emotionIds.map((id) => {
-            const emo = emotionDef(id);
-            return (
-              <span
-                key={id}
-                className="entry-badge"
-                style={{
-                  color: emo.color,
-                  borderColor: emo.color,
-                  background: `${emo.color}14`,
-                }}
-              >
-                <span aria-hidden="true">{emo.emoji}</span> {emo.label}
-              </span>
-            );
-          })}
-        </div>
+        <EmotionBadges emotions={emotionIds} />
         <span className="entry-intensity" title="Интенсивность">
           {e.intensity}/10
         </span>
