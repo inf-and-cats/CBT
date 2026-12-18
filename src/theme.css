@@ -1359,6 +1359,34 @@ body {
   white-space: nowrap;
 }
 
+/* Подсказки уже сохранённых людей из дневника */
+.people-suggest-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.people-suggest-list > .muted {
+  margin: 0;
+}
+
+.people-suggest {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.people-suggest:hover,
+.people-suggest:focus-visible {
+  background: var(--bg);
+}
+
 /* Темы в аналитике */
 .topic-fill {
   background: var(--accent);

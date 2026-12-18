@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { emotionDef, intensityScaleFor } from '../constants';
 import { suggestPeople, suggestTags } from '../lib/ai';
 import { formatDateTime } from '../lib/format';
@@ -72,6 +72,38 @@ export default function EntryDetail({
   const [peopleError, setPeopleError] = useState<string | null>(null);
   const [peopleNotice, setPeopleNotice] = useState<string | null>(null);
   const [peopleInput, setPeopleInput] = useState('');
+  const [peopleFocus, setPeopleFocus] = useState(false);
+
+  // Все люди из дневника: подсказки при вводе и единая форма имени.
+  const diaryPeople = useMemo(() => {
+    const acc = new Map<string, { name: string; count: number }>();
+    for (const e of allEntries) {
+      for (const raw of e.people ?? []) {
+        const name = raw.trim();
+        const key = name.toLowerCase();
+        if (!key) continue;
+        const cur = acc.get(key);
+        if (cur) cur.count += 1;
+        else acc.set(key, { name, count: 1 });
+      }
+    }
+    return [...acc.values()].sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'),
+    );
+  }, [allEntries]);
+
+  const canonicalPerson = (raw: string): string => {
+    const name = raw.trim();
+    const key = name.toLowerCase();
+    return diaryPeople.find((p) => p.name.toLowerCase() === key)?.name ?? name;
+  };
+
+  const peopleKeys = new Set(people.map((p) => p.toLowerCase()));
+  const typedPerson = peopleInput.trim().toLowerCase();
+  const personSuggestions = diaryPeople
+    .filter((p) => !peopleKeys.has(p.name.toLowerCase()))
+    .filter((p) => !typedPerson || p.name.toLowerCase().includes(typedPerson))
+    .slice(0, 6);
 
   const removeTag = (tag: string) => {
     setTags((prev) => prev.filter((t) => t !== tag));
@@ -109,20 +141,25 @@ export default function EntryDetail({
     }
   };
 
-  const addPersonFromInput = () => {
-    const name = peopleInput.trim().replace(/[.,;]+$/g, '').trim();
-    if (!name) return;
+  const addPerson = (raw: string): boolean => {
+    const name = raw.trim().replace(/[.,;]+$/g, '').trim();
+    if (!name) return false;
     if (people.length >= MAX_PEOPLE) {
       setPeopleNotice(`Максимум ${MAX_PEOPLE} человек на запись.`);
-      return;
+      return false;
     }
-    if (people.some((p) => p.toLowerCase() === name.toLowerCase())) {
-      setPeopleInput('');
-      return;
-    }
-    setPeople([...people, name]);
-    setPeopleInput('');
+    const key = name.toLowerCase();
+    if (people.some((p) => p.toLowerCase() === key)) return false;
+    // Если такой человек уже есть в дневнике — берём его форму имени.
+    setPeople([...people, canonicalPerson(name)]);
     setPeopleNotice(null);
+    return true;
+  };
+
+  const addPersonFromInput = () => {
+    if (!peopleInput.trim()) return;
+    const added = addPerson(peopleInput);
+    if (added || people.length < MAX_PEOPLE) setPeopleInput('');
   };
 
   const removePerson = (person: string) => {
@@ -148,9 +185,16 @@ export default function EntryDetail({
         return;
       }
       const known = new Set(people.map((p) => p.toLowerCase()));
-      const additions = suggested
-        .filter((p) => !known.has(p.toLowerCase()))
-        .slice(0, Math.max(0, MAX_PEOPLE - people.length));
+      const free = Math.max(0, MAX_PEOPLE - people.length);
+      const additions: string[] = [];
+      for (const raw of suggested) {
+        if (additions.length >= free) break;
+        const name = canonicalPerson(raw);
+        const key = name.toLowerCase();
+        if (known.has(key)) continue;
+        known.add(key);
+        additions.push(name);
+      }
       if (additions.length === 0) {
         setPeopleNotice('Новых людей не нашлось — мысль уже размечена.');
       } else {
@@ -325,74 +369,93 @@ export default function EntryDetail({
           </div>
         )}
 
-        {(aiEnabled || people.length > 0) && (
-          <div className="field">
-            <span className="field-label">Люди</span>
-            {people.length > 0 && (
-              <div className="tag-list">
-                {people.map((p) => (
-                  <span key={p} className="tag-chip">
-                    {p}
-                    <button
-                      type="button"
-                      className="tag-remove"
-                      aria-label={`Убрать человека ${p}`}
-                      onClick={() => removePerson(p)}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="people-add">
-              <input
-                type="text"
-                className="input"
-                placeholder="Имя или роль: мама, коллега Андрей…"
-                value={peopleInput}
-                maxLength={40}
-                onChange={(e) => setPeopleInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addPersonFromInput();
-                  }
-                }}
-              />
+        <div className="field">
+          <span className="field-label">Люди</span>
+          {people.length > 0 && (
+            <div className="tag-list">
+              {people.map((p) => (
+                <span key={p} className="tag-chip">
+                  {p}
+                  <button
+                    type="button"
+                    className="tag-remove"
+                    aria-label={`Убрать человека ${p}`}
+                    onClick={() => removePerson(p)}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="people-add">
+            <input
+              type="text"
+              className="input"
+              placeholder="Имя или роль: мама, коллега Андрей…"
+              value={peopleInput}
+              maxLength={40}
+              onChange={(e) => setPeopleInput(e.target.value)}
+              onFocus={() => setPeopleFocus(true)}
+              onBlur={() => window.setTimeout(() => setPeopleFocus(false), 150)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addPersonFromInput();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => addPersonFromInput()}
+              disabled={!peopleInput.trim() || people.length >= MAX_PEOPLE}
+            >
+              ＋ Добавить
+            </button>
+          </div>
+          {peopleFocus && people.length < MAX_PEOPLE && personSuggestions.length > 0 && (
+            <div className="people-suggest-list">
+              <span className="muted small">Из дневника:</span>
+              {personSuggestions.map((p) => (
+                <button
+                  key={p.name.toLowerCase()}
+                  type="button"
+                  className="people-suggest"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    addPerson(p.name);
+                    setPeopleInput('');
+                  }}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {aiEnabled && (
+            <div className="tags-ai">
               <button
                 type="button"
-                className="btn btn-ghost"
-                onClick={() => addPersonFromInput()}
-                disabled={!peopleInput.trim() || people.length >= MAX_PEOPLE}
+                className="ai-btn"
+                onClick={() => void runPeople()}
+                disabled={peopleLoading}
               >
-                ＋ Добавить
+                {peopleLoading
+                  ? '✨ Определяю людей…'
+                  : people.length
+                    ? '✨ Обновить людей'
+                    : '✨ Определить людей'}
               </button>
+              <p className="muted small">
+                AI найдёт в мысли людей (имена и роли) — по ним «Разобрать мысль» соберёт записи
+                про того же человека.
+              </p>
             </div>
-            {aiEnabled && (
-              <div className="tags-ai">
-                <button
-                  type="button"
-                  className="ai-btn"
-                  onClick={() => void runPeople()}
-                  disabled={peopleLoading}
-                >
-                  {peopleLoading
-                    ? '✨ Определяю людей…'
-                    : people.length
-                      ? '✨ Обновить людей'
-                      : '✨ Определить людей'}
-                </button>
-                <p className="muted small">
-                  AI найдёт в мысли людей (имена и роли) — по ним «Разобрать мысль» соберёт записи
-                  про того же человека.
-                </p>
-              </div>
-            )}
-            {peopleError && <p className="ai-error">{peopleError}</p>}
-            {peopleNotice && <p className="ai-notice">{peopleNotice}</p>}
-          </div>
-        )}
+          )}
+          {peopleError && <p className="ai-error">{peopleError}</p>}
+          {peopleNotice && <p className="ai-notice">{peopleNotice}</p>}
+        </div>
 
         <div className="field">
           <span className="field-label">Когнитивное искажение</span>
