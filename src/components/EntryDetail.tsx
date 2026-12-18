@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { emotionDef, intensityScaleFor } from '../constants';
-import { suggestTags } from '../lib/ai';
+import { suggestPeople, suggestTags } from '../lib/ai';
 import { formatDateTime } from '../lib/format';
 import { haptic } from '../lib/telegram';
 import type { DistortionId, Entry } from '../types';
@@ -13,6 +13,8 @@ import ThoughtAnalysis from './ThoughtAnalysis';
 
 /** Максимум тем на одну запись. */
 const MAX_TAGS = 5;
+/** Максимум людей (имён/ролей) на одну запись. */
+const MAX_PEOPLE = 5;
 
 interface Props {
   entry: Entry;
@@ -65,6 +67,11 @@ export default function EntryDetail({
   const [tagsLoading, setTagsLoading] = useState(false);
   const [tagsError, setTagsError] = useState<string | null>(null);
   const [tagsNotice, setTagsNotice] = useState<string | null>(null);
+  const [people, setPeople] = useState<string[]>(entry.people ?? []);
+  const [peopleLoading, setPeopleLoading] = useState(false);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [peopleNotice, setPeopleNotice] = useState<string | null>(null);
+  const [peopleInput, setPeopleInput] = useState('');
 
   const removeTag = (tag: string) => {
     setTags((prev) => prev.filter((t) => t !== tag));
@@ -102,6 +109,61 @@ export default function EntryDetail({
     }
   };
 
+  const addPersonFromInput = () => {
+    const name = peopleInput.trim().replace(/[.,;]+$/g, '').trim();
+    if (!name) return;
+    if (people.length >= MAX_PEOPLE) {
+      setPeopleNotice(`Максимум ${MAX_PEOPLE} человек на запись.`);
+      return;
+    }
+    if (people.some((p) => p.toLowerCase() === name.toLowerCase())) {
+      setPeopleInput('');
+      return;
+    }
+    setPeople([...people, name]);
+    setPeopleInput('');
+    setPeopleNotice(null);
+  };
+
+  const removePerson = (person: string) => {
+    setPeople((prev) => prev.filter((p) => p !== person));
+    setPeopleNotice(null);
+  };
+
+  const runPeople = async () => {
+    if (!apiKey) {
+      setPeopleError('Сначала укажите API-ключ DeepSeek в настройках.');
+      return;
+    }
+    setPeopleLoading(true);
+    setPeopleError(null);
+    setPeopleNotice(null);
+    try {
+      const suggested = await suggestPeople(apiKey, {
+        thought: entry.thought,
+        situation: entry.situation,
+      });
+      if (suggested.length === 0) {
+        setPeopleNotice('Людей в этой мысли не нашлось.');
+        return;
+      }
+      const known = new Set(people.map((p) => p.toLowerCase()));
+      const additions = suggested
+        .filter((p) => !known.has(p.toLowerCase()))
+        .slice(0, Math.max(0, MAX_PEOPLE - people.length));
+      if (additions.length === 0) {
+        setPeopleNotice('Новых людей не нашлось — мысль уже размечена.');
+      } else {
+        setPeople([...people, ...additions]);
+        setPeopleNotice('Люди добавлены — сохранятся вместе с проработкой.');
+      }
+    } catch (e) {
+      setPeopleError(e instanceof Error ? e.message : 'Не удалось определить людей.');
+    } finally {
+      setPeopleLoading(false);
+    }
+  };
+
   const toggleReRated = () => {
     if (!reRated) {
       setReRatedIntensity(entry.reRatedIntensity ?? entry.intensity);
@@ -124,6 +186,8 @@ export default function EntryDetail({
     else delete next.beliefBefore;
     if (tags.length) next.tags = tags;
     else delete next.tags;
+    if (people.length) next.people = people;
+    else delete next.people;
     if (reRated) {
       next.reRatedIntensity = reRatedIntensity;
       if (beliefNa) delete next.beliefAfter;
@@ -258,6 +322,75 @@ export default function EntryDetail({
             )}
             {tagsError && <p className="ai-error">{tagsError}</p>}
             {tagsNotice && <p className="ai-notice">{tagsNotice}</p>}
+          </div>
+        )}
+
+        {(aiEnabled || people.length > 0) && (
+          <div className="field">
+            <span className="field-label">Люди</span>
+            {people.length > 0 && (
+              <div className="tag-list">
+                {people.map((p) => (
+                  <span key={p} className="tag-chip">
+                    {p}
+                    <button
+                      type="button"
+                      className="tag-remove"
+                      aria-label={`Убрать человека ${p}`}
+                      onClick={() => removePerson(p)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="people-add">
+              <input
+                type="text"
+                className="input"
+                placeholder="Имя или роль: мама, коллега Андрей…"
+                value={peopleInput}
+                maxLength={40}
+                onChange={(e) => setPeopleInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addPersonFromInput();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => addPersonFromInput()}
+                disabled={!peopleInput.trim() || people.length >= MAX_PEOPLE}
+              >
+                ＋ Добавить
+              </button>
+            </div>
+            {aiEnabled && (
+              <div className="tags-ai">
+                <button
+                  type="button"
+                  className="ai-btn"
+                  onClick={() => void runPeople()}
+                  disabled={peopleLoading}
+                >
+                  {peopleLoading
+                    ? '✨ Определяю людей…'
+                    : people.length
+                      ? '✨ Обновить людей'
+                      : '✨ Определить людей'}
+                </button>
+                <p className="muted small">
+                  AI найдёт в мысли людей (имена и роли) — по ним «Разобрать мысль» соберёт записи
+                  про того же человека.
+                </p>
+              </div>
+            )}
+            {peopleError && <p className="ai-error">{peopleError}</p>}
+            {peopleNotice && <p className="ai-notice">{peopleNotice}</p>}
           </div>
         )}
 

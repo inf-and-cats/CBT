@@ -271,6 +271,62 @@ export async function suggestTags(apiKey: string, ctx: AiTagsContext): Promise<s
   return tags;
 }
 
+export interface AiPeopleContext {
+  thought: string;
+  /** Ситуация / контекст (опционально) */
+  situation?: string;
+}
+
+function buildPeoplePrompt(ctx: AiPeopleContext): string {
+  const situation = ctx.situation?.trim() ? ctx.situation.trim() : '(не указана)';
+  return (
+    `Ситуация: ${situation}\n` +
+    `Автоматическая мысль: ${ctx.thought}\n\n` +
+    'Задача: назови людей, которых автор упоминает в этой мысли — имена, роли или отношения ' +
+    '(например: мама, папа, коллега Андрей, подруга, партнёр, начальник).\n' +
+    'Правила: по одному человеку на строку, в единой базовой форме (чтобы один и тот же человек ' +
+    'назывался одинаково во всех записях); не выдумывай людей по местоимениям «он/она/они», ' +
+    'если в тексте нет явного имени или роли; без нумерации, кавычек и пояснений. ' +
+    'Если людей нет — верни пустую строку. Максимум 3 человека.'
+  );
+}
+
+/** Разбор ответа модели в список упомянутых людей (до 3, без повторов). */
+export function parsePeopleSuggestions(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of raw.split('\n')) {
+    if (out.length >= 3) break;
+    let line = cleanLine(rawLine).trim();
+    const colon = line.indexOf(':');
+    if (colon !== -1) line = line.slice(colon + 1).trim();
+    for (const piece of line.split(/[,;]+/)) {
+      const name = piece.trim().replace(/[.!?]+$/g, '').trim();
+      if (!name || name.length > 40) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+      if (out.length >= 3) break;
+    }
+  }
+  return out;
+}
+
+/** AI-люди записи: имена и роли из мысли. Запрос уходит только по явному нажатию. */
+export async function suggestPeople(apiKey: string, ctx: AiPeopleContext): Promise<string[]> {
+  const content = await callDeepSeek(
+    apiKey,
+    [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: buildPeoplePrompt(ctx) },
+    ],
+    0.3,
+    120,
+  );
+  return parsePeopleSuggestions(content);
+}
+
 export interface AiQueueItem {
   id: string;
   /** Короткая дата для контекста давности */
@@ -357,6 +413,8 @@ export interface AiSummaryEntry {
   body?: string;
   /** Темы записи (AI-теги), если размечены */
   tags?: string[];
+  /** Люди, которых упоминает запись, если размечены */
+  people?: string[];
   distortions?: string;
   rationalResponse?: string;
   reRatedIntensity?: number;
@@ -374,6 +432,7 @@ export function entryToAiPayload(e: Entry): AiSummaryEntry {
     situation: e.situation,
     body: e.body?.length ? e.body.join(', ') : undefined,
     tags: e.tags,
+    people: e.people,
     distortions: e.distortions?.length
       ? e.distortions.map((d) => distortionDef(d).label).join(', ')
       : undefined,
@@ -409,6 +468,7 @@ function formatEntryLine(e: AiSummaryEntry, index: number, isTarget: boolean): s
   if (e.situation) line += ` | ситуация: «${clip(e.situation, 220)}»`;
   if (e.body) line += ` | тело: ${clip(e.body, 160)}`;
   if (e.tags?.length) line += ` | темы: ${e.tags.join(', ')}`;
+  if (e.people?.length) line += ` | люди: ${e.people.join(', ')}`;
   if (e.distortions) line += ` | искажения: ${e.distortions}`;
   if (e.rationalResponse) line += ` | рациональный ответ: «${clip(e.rationalResponse, 320)}»`;
   if (e.reRatedIntensity !== undefined) line += ` | после: ${e.reRatedIntensity}/10`;
@@ -467,8 +527,10 @@ export async function periodSummary(apiKey: string, ctx: AiSummaryContext): Prom
 export interface AnalyzeThoughtContext {
   /** Целевая мысль — разбираем именно её */
   target: AiSummaryEntry;
-  /** Связанные записи (по темам/эмоциям) — контекст для разбора */
+  /** Связанные записи (по людям, а при их отсутствии — по темам/эмоциям) — контекст для разбора */
   context: AiSummaryEntry[];
+  /** Люди, упомянутые в целевой мысли (если размечены), — по ним подбирается контекст */
+  people?: string[];
 }
 
 const ANALYZE_SYSTEM_PROMPT =
@@ -481,10 +543,17 @@ const ANALYZE_SYSTEM_PROMPT =
 function buildAnalyzePrompt(ctx: AnalyzeThoughtContext): string {
   const all = [ctx.target, ...ctx.context];
   const lines = all.map((e, i) => formatEntryLine(e, i, i === 0));
+  const people = (ctx.people ?? []).map((p) => p.trim()).filter(Boolean);
+  const peopleLine = people.length
+    ? `Люди в целевой мысли: ${people.join(', ')}. Если остальные записи — про них же, ` +
+      'опирайся на эту связь и не превращай ответ в общий итог периода.\n'
+    : '';
   return (
-    `Записей в контексте: ${all.length} (целевая — первая, помечена «[ЦЕЛЕВАЯ]»).\n\n` +
-    `Записи:\n${lines.join('\n')}\n\n` +
+    `Записей в контексте: ${all.length} (целевая — первая, помечена «[ЦЕЛЕВАЯ]»).\n` +
+    peopleLine +
+    `\nЗаписи:\n${lines.join('\n')}\n\n` +
     'Задача: разбери ЦЕЛЕВУЮ мысль в контексте остальных записей дневника. ' +
+    'Держи фокус на этой конкретной мысли (и на людях из неё, если они указаны). ' +
     'Объясни, почему именно она может возникать: с какими повторяющимися темами, эмоциями и ' +
     'когнитивными искажениями из дневника она связана, какие триггеры и закономерности видны, ' +
     'как она соотносится с уже проделанной проработкой (рациональные ответы, динамика «до → после»), ' +

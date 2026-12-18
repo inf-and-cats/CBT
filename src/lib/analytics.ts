@@ -370,12 +370,41 @@ export function tagCounts(entries: Entry[]): TagCount[] {
 }
 
 /**
- * Похожие записи для контекста AI-разбора одной мысли.
- * Сначала записи с общими темами (вес 3) и эмоциями (вес 1), затем самые свежие.
+ * Контекст для AI-разбора одной мысли.
+ * Главный сигнал — общие люди (вес 6): если в целевой мысли размечены люди и они встречаются
+ * в других записях, в контекст идут только записи про тех же людей (без добивки «свежими»,
+ * чтобы не размывать фокус). Если общих людей нет — фолбэк на прежний подбор:
+ * общие темы (вес 3), эмоции (вес 1) и свежесть.
  * Целевая запись всегда идёт первой; всего не больше `max` записей (включая целевую).
  */
-export function relatedEntries(target: Entry, all: Entry[], max = 20): Entry[] {
+export interface RelatedContext {
+  /** Целевая запись первой, затем связанные (всего ≤ `max`) */
+  entries: Entry[];
+  /** Люди целевой записи (как сохранены, без дублей) */
+  targetPeople: string[];
+  /** Из них те, кто встречается хотя бы в одной другой записи (по ним собран контекст) */
+  matchedPeople: string[];
+}
+
+export function relatedContext(target: Entry, all: Entry[], max = 20): RelatedContext {
   const limit = Math.max(1, max);
+  const norm = (s: string): string => s.trim().toLowerCase();
+
+  const peopleOf = (e: Entry): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of e.people ?? []) {
+      const name = raw.trim();
+      const key = norm(name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+    }
+    return out;
+  };
+
+  const targetPeople = peopleOf(target);
+  const targetPeopleKeys = new Set(targetPeople.map(norm));
   const targetTags = new Set(
     (target.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
   );
@@ -395,27 +424,58 @@ export function relatedEntries(target: Entry, all: Entry[], max = 20): Entry[] {
 
   const others = all.filter((e) => e.id !== target.id);
 
-  const related = others
-    .map((e) => {
-      const sharedTags = (e.tags ?? []).filter((t) => targetTags.has(t.trim().toLowerCase())).length;
-      const sharedEmotions = emotionsOf(e).filter((id) => targetEmotions.has(id)).length;
-      return { e, score: sharedTags * 3 + sharedEmotions };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || timeOf(b.e) - timeOf(a.e) || byId(a.e, b.e))
-    .map((x) => x.e);
+  // Люди целевой мысли, которые встречаются в других записях.
+  const matchedKeys = new Set<string>();
+  for (const e of others) {
+    for (const key of peopleOf(e).map(norm)) {
+      if (targetPeopleKeys.has(key)) matchedKeys.add(key);
+    }
+  }
+  const matchedPeople = targetPeople.filter((p) => matchedKeys.has(norm(p)));
 
-  const picked = related.slice(0, limit - 1);
-  if (picked.length < limit - 1) {
-    const pickedIds = new Set(picked.map((e) => e.id));
-    const rest = others
-      .filter((e) => !pickedIds.has(e.id))
-      .sort((a, b) => timeOf(b) - timeOf(a) || byId(a, b));
-    for (const e of rest) {
-      if (picked.length >= limit - 1) break;
-      picked.push(e);
+  // Общий счёт записи: люди важнее тем, темы важнее эмоций.
+  const scored = others.map((e) => {
+    const sharedPeople = peopleOf(e).filter((p) => targetPeopleKeys.has(norm(p))).length;
+    const sharedTags = (e.tags ?? []).filter((t) => targetTags.has(t.trim().toLowerCase())).length;
+    const sharedEmotions = emotionsOf(e).filter((id) => targetEmotions.has(id)).length;
+    return {
+      e,
+      sharedPeople,
+      score: sharedPeople * 6 + sharedTags * 3 + sharedEmotions,
+    };
+  });
+
+  const byScore = (
+    a: { e: Entry; score: number },
+    b: { e: Entry; score: number },
+  ): number => b.score - a.score || timeOf(b.e) - timeOf(a.e) || byId(a.e, b.e);
+
+  let picked: Entry[];
+  if (matchedPeople.length > 0) {
+    // Есть записи про тех же людей — берём только их (фокус на человеке, без «винегрета»).
+    picked = scored
+      .filter((x) => x.sharedPeople > 0)
+      .sort(byScore)
+      .map((x) => x.e)
+      .slice(0, limit - 1);
+  } else {
+    // Фолбэк: общие темы/эмоции, затем добивка самыми свежими.
+    picked = scored
+      .filter((x) => x.score > 0)
+      .sort(byScore)
+      .map((x) => x.e)
+      .slice(0, limit - 1);
+    if (picked.length < limit - 1) {
+      const pickedIds = new Set(picked.map((e) => e.id));
+      const rest = others
+        .filter((e) => !pickedIds.has(e.id))
+        .sort((a, b) => timeOf(b) - timeOf(a) || byId(a, b));
+      for (const e of rest) {
+        if (picked.length >= limit - 1) break;
+        picked.push(e);
+      }
     }
   }
 
-  return [target, ...picked];
+  return { entries: [target, ...picked], targetPeople, matchedPeople };
 }

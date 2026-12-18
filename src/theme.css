@@ -1342,6 +1342,23 @@ body {
   margin: 0;
 }
 
+/* Поле «Люди» на экране проработки */
+.people-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.people-add > .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.people-add > .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 /* Темы в аналитике */
 .topic-fill {
   background: var(--accent);

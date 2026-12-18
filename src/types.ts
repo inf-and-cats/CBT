@@ -57,6 +57,8 @@ export interface Entry {
   beliefAfter?: number;
   /** Короткие темы записи (AI-разметка по явному нажатию), напр. «работа», «отношения» */
   tags?: string[];
+  /** Люди, которых упоминает запись (AI-подсказка + ручной ввод), напр. «мама», «коллега Андрей» */
+  people?: string[];
 }
 
 export type Depth = 'quick' | 'full';

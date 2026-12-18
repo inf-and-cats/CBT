@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { analyzeThought, entryToAiPayload } from '../lib/ai';
-import { relatedEntries } from '../lib/analytics';
+import { relatedContext } from '../lib/analytics';
 import type { Entry } from '../types';
 
 interface Props {
@@ -24,11 +24,13 @@ export default function ThoughtAnalysis({ entry, allEntries, aiEnabled, apiKey }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Связанные по темам/эмоциям записи + сама целевая всегда первой.
-  const related = useMemo(
-    () => relatedEntries(entry, allEntries, MAX_CONTEXT),
+  // Контекст: сначала записи про тех же людей, иначе — по темам/эмоциям.
+  // Целевая запись всегда первая.
+  const ctx = useMemo(
+    () => relatedContext(entry, allEntries, MAX_CONTEXT),
     [entry, allEntries],
   );
+  const related = ctx.entries;
 
   // Переход к другой записи делает старый разбор неактуальным.
   useEffect(() => {
@@ -50,6 +52,7 @@ export default function ThoughtAnalysis({ entry, allEntries, aiEnabled, apiKey }
       const text = await analyzeThought(apiKey, {
         target: payloads[0],
         context: payloads.slice(1),
+        people: ctx.targetPeople,
       });
       setResult(text);
     } catch (e) {
@@ -60,24 +63,30 @@ export default function ThoughtAnalysis({ entry, allEntries, aiEnabled, apiKey }
   };
 
   const others = related.length - 1;
+  const relation = ctx.matchedPeople.length > 1 ? 'про тех же людей' : 'про того же человека';
 
   return (
     <section className="analytics-card ai-summary thought-analysis">
       <h2 className="analytics-title">Разобрать мысль</h2>
       <p className="analytics-note">
-        AI разберёт эту мысль в контексте связанных записей дневника: с какими темами, эмоциями
-        и искажениями она связана, почему может возникать и на что обратить внимание. Запрос
-        уходит в DeepSeek только по нажатию кнопки.
+        AI разберёт эту мысль в контексте записей дневника: сначала — записи про тех же людей, а
+        если людей нет — связанные по темам и эмоциям. Разбор остаётся про эту конкретную мысль,
+        а не итог периода. Запрос уходит в DeepSeek только по нажатию кнопки.
       </p>
 
       <button type="button" className="ai-btn" onClick={() => void run()} disabled={loading}>
         {loading ? '✨ Разбираю мысль…' : result ? '✨ Обновить разбор' : '✨ Разобрать мысль'}
       </button>
+      {ctx.targetPeople.length > 0 && (
+        <p className="muted small">Люди в этой мысли: {ctx.targetPeople.join(', ')}.</p>
+      )}
       <p className="muted small">
         В контекст попадёт записей: {related.length}
-        {others > 0
-          ? ' (эта мысль и связанные по темам/эмоциям).'
-          : ' (только эта мысль — связанных записей пока нет).'}
+        {others <= 0
+          ? ' (только эта мысль — связанных записей пока нет).'
+          : ctx.matchedPeople.length > 0
+            ? ` (эта мысль и ещё ${others} ${relation}: ${ctx.matchedPeople.join(', ')}).`
+            : ' (эта мысль и связанные по темам/эмоциям).'}
       </p>
 
       {error && <p className="ai-error">{error}</p>}
